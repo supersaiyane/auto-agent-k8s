@@ -182,11 +182,11 @@ jobs:
             docker tag auto-agent:scan "$tag"
             docker push "$tag" | tee "$RUNNER_TEMP/push.log"
             current=$(awk '$2 == "digest:" {print $3}' "$RUNNER_TEMP/push.log")
-            [[ "$current" =~ ^sha256:[0-9a-f]{64}$ ]]
-            [[ -z "$digest" || "$current" == "$digest" ]]
+            [[ "$current" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Invalid pushed digest" >&2; exit 1; }
+            [[ -z "$digest" || "$current" == "$digest" ]] || { echo "Image tags resolved to different digests" >&2; exit 1; }
             digest="$current"
           done <<< "$TAGS"
-          [[ -n "$digest" ]]
+          [[ -n "$digest" ]] || { echo "No image tag was published" >&2; exit 1; }
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - uses: sigstore/cosign-installer@v3

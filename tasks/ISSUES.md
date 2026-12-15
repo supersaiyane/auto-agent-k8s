@@ -119,5 +119,5 @@ are confirmed as the first step of each fix. Status is OPEN unless stated.
 | ISS-111 | High (FIXED 2026-12-15) | Policy evaluation could start before sync and use unstable informer ordering. Wait for handler sync and prefer manual approval, then lexical name. | `internal/crd/controller.go`, `internal/kube/guardrails.go` | Remediation safety |
 | ISS-112 | High (FIXED 2026-12-15) | Image publication could precede mutation checks and rebuilt the image after scanning. Push the scanned image after all checks. | `.github/workflows/ci.yaml` | Release safety |
 | ISS-113 | High (OPEN) | Policy budget check and recording are separate and process-local. Reserve capacity across agents and test restart recovery. | `internal/kube/policycheck.go` | Distributed limits |
-| ISS-114 | High (OPEN) | A check group can outlive its lease. Cancel leader work on loss and test active handover. | `cmd/auto-agent/run.go` | Failover |
+| ISS-114 | High (FIXED 2026-12-15) | Check groups could outlive a lease. Use the leadership context for scheduled checks, reject cancelled actions and rejoin elections. | `cmd/auto-agent/run.go` | Failover |
 | ISS-115 | High (OPEN) | Stored approvals lack resource identity and fresh workload labels. Recheck preconditions and selectors before applying. | `internal/kube/approval_fixes.go` | Approval safety |

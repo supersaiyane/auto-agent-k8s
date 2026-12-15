@@ -498,3 +498,15 @@ func TestGate_WaitsForInitialPolicies(t *testing.T) {
 		t.Fatal("preview should block too")
 	}
 }
+
+func TestGate_CancelledTerm(t *testing.T) {
+	deps, _ := newHandlerTestDeps(t)
+	openGuardrails(deps)
+	deps.Policy().Mode = policy.Fix
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	out, msg := applyMutation(ctx, deps, mutation{Namespace: "default", Apply: func() error { t.Fatal("applied after cancellation"); return nil }})
+	if out != gateBlocked || !strings.Contains(msg, "cancelled") {
+		t.Fatalf("decision: %v %q", out, msg)
+	}
+}

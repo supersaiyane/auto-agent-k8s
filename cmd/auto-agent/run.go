@@ -512,11 +512,18 @@ func leaderLoops(ctx context.Context, conf config.Config, deps *kube.Deps, le *l
 		case <-ctx.Done():
 			return
 		case i := <-due:
-			if groups[i].leaderOnly && !le.IsLeader() {
-				continue
+			pass := ctx
+			if groups[i].leaderOnly {
+				pass = le.Term()
+				if pass == nil {
+					continue
+				}
 			}
 			for _, c := range groups[i].checks {
-				c(ctx, deps)
+				if pass.Err() != nil {
+					break
+				}
+				c(pass, deps)
 			}
 		}
 	}

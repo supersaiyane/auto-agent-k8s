@@ -36,8 +36,12 @@ func TestElection_OneLeaderAndHandover(t *testing.T) {
 		t.Fatal("two replicas must never lead at once")
 	}
 
+	term := a.Term()
 	cancelA() // ReleaseOnCancel gives the lease up
 	waitFor(t, "agent-a to step down", 10*time.Second, func() bool { return !a.IsLeader() })
+	if term == nil || term.Err() == nil || a.Term() != nil {
+		t.Fatal("work must stop when leadership ends")
+	}
 	waitFor(t, "agent-b to take over", 10*time.Second, b.IsLeader)
 }
 
