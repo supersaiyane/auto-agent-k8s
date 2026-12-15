@@ -290,6 +290,7 @@ The chart sets these from the pod itself. Do not override them.
 
 | Variable | Helm value | Allowed values | Default | Effect | Read in |
 | --- | --- | --- | --- | --- | --- |
+| `NODE_REMEDIATION` | `agent.nodeRemediation` | boolean | false | Opt in to node cordon, uncordon and pod eviction under pressure. Node scheduling affects every namespace. Requires a Helm upgrade for RBAC. | `internal/kube/nodes.go` |
 | `NODE_NAME` | none (`spec.nodeName`) | node name | empty | The pod informer and node actions cover only this node; empty disables node actions | `cmd/auto-agent/run.go`, `internal/kube/watcher.go` |
 | `POD_NAME` | none (`metadata.name`) | pod name | empty | Leader election identity, dashboard top bar | `cmd/auto-agent/run.go`, `internal/leader/leader.go` |
 | `POD_NAMESPACE` | none (`metadata.namespace`) | namespace | empty | Namespace of the ConfigMap that is hot reloaded | `cmd/auto-agent/run.go` |

@@ -317,7 +317,8 @@ func (a *agent) buildDeps(ctx context.Context, cl Clients) error {
 	t := a.extras
 	a.deps = &kube.Deps{
 		Client: cl.Kube, Dynamic: cl.Dynamic, Rollouts: a.rl.controller && cl.Dynamic != nil && kube.DetectRollouts(cl.Kube.Discovery()),
-		NodeName: conf.NodeName, ScalingGates: conf.ScalingGates, TLSCertCheck: conf.TLSCertCheck,
+		NodeRemediation: conf.NodeRemediation,
+		NodeName:        conf.NodeName, ScalingGates: conf.ScalingGates, TLSCertCheck: conf.TLSCertCheck,
 		Endpoints: kube.SelfCheckEndpoints{PrometheusURL: conf.PrometheusURL, SlackWebhookURL: conf.SlackWebhookURL,
 			AlertmanagerURL: conf.AlertmanagerURL},
 		HTTPClient: cl.HTTP, Metrics: mp, Policies: a.hr, Slack: t.slack,
@@ -511,11 +512,18 @@ func leaderLoops(ctx context.Context, conf config.Config, deps *kube.Deps, le *l
 		case <-ctx.Done():
 			return
 		case i := <-due:
-			if groups[i].leaderOnly && !le.IsLeader() {
-				continue
+			pass := ctx
+			if groups[i].leaderOnly {
+				pass = le.Term()
+				if pass == nil {
+					continue
+				}
 			}
 			for _, c := range groups[i].checks {
-				c(ctx, deps)
+				if pass.Err() != nil {
+					break
+				}
+				c(pass, deps)
 			}
 		}
 	}

@@ -564,7 +564,7 @@ Every field takes effect (ISS-037, 2026-10-08). The first policy whose
 | `actions.scale.enabled` | Turns on the `scale.*` fields below |
 | `scale.maxReplicas`, `scale.minReplicas`, `scale.step` | The scaler's ceiling, floor and step; a minimum above the maximum is ignored |
 | `scale.allowHPAOverride` | The scaler acts even where an HPA exists. The HPA will set replicas back on its next sync, so use it only while an HPA is being retired |
-| `safety.requireApproval` | Refuses every automated action for these pods |
+| `safety.requireApproval` | Refuses every automated action for these pods. Fixes wait for the initial policy list. For overlapping selectors, policies requiring approval come first, then name in ascending order. Only the first matching policy applies. |
 | `safety.cooldown` | Replaces both scaler cooldowns |
 | `safety.maxActionsPerHour` | Refuses actions beyond this many per hour for this policy |
 | `escalation.runbookURL` | Added to anomaly alerts |
@@ -681,7 +681,7 @@ intent the agent cannot know.
 | Dashboard panels are empty | Wrong or missing token. Reload the tab to re-enter it; check `curl /api/status` returns 200 |
 | `/api/...` returns 503 | `dashboard.token` is not set |
 | Problems detected but nothing is fixed | Check the mode (`/api/status`) and the fix scope (Settings tab): outside it fixes are only suggested. In `fix`, look for `gate: BLOCKED` in the logs: quiet hours, blast radius, circuit breaker or `requireApproval` stopped it, or `RATE LIMITED` |
-| Node pressure ignored | Node actions are taken only by the agent pod on that node; check it runs there (`kubectl -n auto-agent get pods -o wide`) and that `NODE_NAME` is set |
+| Node pressure ignored | Check `agent.nodeRemediation` (off by default). Before disabling or upgrading, check for agent-cordoned nodes and plan manual recovery. Cordoning affects scheduling across namespaces.  Node actions are taken only by the agent pod on that node; check it runs there (`kubectl -n auto-agent get pods -o wide`) and that `NODE_NAME` is set |
 | `auto_agent_api_errors_total{reason="forbidden"}` rising | The chart is missing a grant for that resource. The warning log names it. Please open an issue; `TestRBAC_ChartMatchesCode` should have caught it |
 | Kubectl panel says "outside the watch scope" | Expected for namespaces outside `agent.watchNamespaces`, the system namespaces and the agent's own; `-A` is not supported yet (PLAN-003) |
 | Slack buttons answer "no action was taken" | Buttons are not wired yet (ISS-012) |

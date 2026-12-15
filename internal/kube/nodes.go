@@ -36,7 +36,7 @@ func handleNodePressure(ctx context.Context, deps *Deps, oldNode, newNode *corev
 
 	// --- Pressure RESOLVED: uncordon the node, if we were the ones who cordoned it ---
 	if !(memP || diskP) {
-		if newNode.Spec.Unschedulable && newNode.Annotations["auto-agent.io/cordoned"] == "true" {
+		if deps.NodeRemediation && newNode.Spec.Unschedulable && newNode.Annotations["auto-agent.io/cordoned"] == "true" {
 			patch := mergePatch(map[string]any{
 				"spec":     map[string]any{"unschedulable": false},
 				"metadata": map[string]any{"annotations": map[string]any{"auto-agent.io/cordoned": nil}},
@@ -69,6 +69,11 @@ func handleNodePressure(ctx context.Context, deps *Deps, oldNode, newNode *corev
 
 	msg := fmt.Sprintf("*NodePressure* detected on `%s` (memory:%t disk:%t)\n", newNode.Name, memP, diskP)
 
+	if !deps.NodeRemediation {
+		postSlack(deps, msg+"Node remediation is disabled.")
+		obs.IncidentsTotal.WithLabelValues("NodePressure", "").Inc()
+		return
+	}
 	// Observe and suggest never reach the gate per pod: one suggestion is enough.
 	if deps.Policy().Mode != policy.Fix && deps.Policy().Mode != policy.DryRun {
 		msg += "_Suggest_: cordon node and evict non-critical pods.\n"
@@ -83,7 +88,7 @@ func handleNodePressure(ctx context.Context, deps *Deps, oldNode, newNode *corev
 			"spec":     map[string]any{"unschedulable": true},
 			"metadata": map[string]any{"annotations": map[string]any{"auto-agent.io/cordoned": "true"}},
 		})
-		_, gmsg := applyMutation(ctx, deps, mutation{
+		out, gmsg := applyMutation(ctx, deps, mutation{
 			Workload: newNode.Name, Reason: "NodePressure", ActionType: "cordon_node",
 			SuccessMsg: "cordoned node (marked unschedulable)", SuggestMsg: "cordon node",
 			Apply: func() error {
@@ -92,6 +97,11 @@ func handleNodePressure(ctx context.Context, deps *Deps, oldNode, newNode *corev
 			},
 		})
 		msg += gmsg
+		if out != gateApplied && out != gateSimulated {
+			postSlack(deps, msg+"Skipping evictions because the cordon did not complete.")
+			obs.IncidentsTotal.WithLabelValues("NodePressure", "").Inc()
+			return
+		}
 	}
 
 	// Evict non-critical pods with rate limiting and PDB awareness

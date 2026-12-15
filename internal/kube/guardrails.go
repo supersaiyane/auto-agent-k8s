@@ -10,6 +10,12 @@ import (
 // Returns (blocked bool, reason string).
 func checkGuardrails(ctx context.Context, deps *Deps, m mutation) (bool, string) {
 	ns, wl := m.Namespace, m.Workload
+	if ctx.Err() != nil {
+		return true, "operation cancelled"
+	}
+	if !deps.CRDStore.Ready() {
+		return true, "waiting for initial remediation policies"
+	}
 	// Quiet hours
 	if deps.QuietHours != nil && deps.QuietHours.IsQuiet() {
 		return true, "quiet hours active: actions suppressed"

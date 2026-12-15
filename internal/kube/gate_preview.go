@@ -59,6 +59,9 @@ func GatePreview(deps *Deps, ns string) []GateCheck {
 // The preview has no pod labels, so it lists them rather than guessing which
 // workload each one selects (ISS-081).
 func policyChecks(deps *Deps, ns string) GateCheck {
+	if !deps.CRDStore.Ready() {
+		return GateCheck{"policies", false, "waiting for initial remediation policies"}
+	}
 	var limits []string
 	approval := false
 	for _, p := range deps.CRDStore.List(ns) {

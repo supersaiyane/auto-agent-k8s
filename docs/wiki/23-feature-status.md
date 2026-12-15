@@ -12,6 +12,7 @@ This page documents the honest status of every feature: what's actually working 
 | **Dashboard UI (16 tabs, counted 2026-10-08)** | `internal/httpapi/ui/`; `make ui-test` opens every tab | Events, Audit, Dry run, Fixes, Compliance, Deploys, Baselines, K8s events, Charts, Report, Cluster, Nodes, Cost, Resources, Terminal, Settings |
 | **Event persistence** | 258+ events on disk | Survives pod restarts via `events.jsonl` on hostPath volume |
 | **Dedup / rate limiter / circuit breaker** | Dedup skipped events visible in logs | Fix scope, dry-run, rate limiter, dedup, circuit breaker, blast radius, quiet hours, CRD approval |
+| **Node pressure remediation** | `internal/kube/nodes.go` | Opt in with `agent.nodeRemediation`. A failed cordon stops eviction. |
 | **Node-local pod informer** | Filtered by `NODE_NAME` env var | Each pod watches only its own node's pods |
 | **Leader election** | One pod acquires lease, runs periodic scans | Lease `auto-agent-leader` in the agent's namespace |
 | **Config hot-reload** | ConfigMap changes picked up every 30s | No pod restart needed for config changes |

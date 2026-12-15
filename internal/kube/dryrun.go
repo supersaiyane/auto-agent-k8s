@@ -69,7 +69,9 @@ func SimulateAction(deps *Deps, ns, wl, pod string, labels map[string]string, re
 
 	// Check if guardrails would block
 	blocked := ""
-	if deps.QuietHours != nil && deps.QuietHours.IsQuiet() {
+	if !deps.CRDStore.Ready() {
+		blocked = "waiting for initial remediation policies"
+	} else if deps.QuietHours != nil && deps.QuietHours.IsQuiet() {
 		blocked = "quiet hours"
 	} else if deps.BlastRadius != nil && !deps.BlastRadius.WouldAllow(ns) {
 		blocked = "blast radius"

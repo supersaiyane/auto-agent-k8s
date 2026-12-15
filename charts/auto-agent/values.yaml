@@ -20,6 +20,7 @@ testImage: curlimages/curl:8.5.0@sha256:08e466006f0860e54fc299378de998935333e0e1
 
 agent:
   mode: dry-run                    # observe|suggest|dry-run|fix (fix is an explicit opt-in)
+  nodeRemediation: false          # allow cordon, uncordon and pressure eviction in fix mode
   hpaCoexistence: true             # skip scaling if HPA present
   cpuThreshold: 0.8                # avg CPU threshold for scale-up
   scaleWindow: 5m

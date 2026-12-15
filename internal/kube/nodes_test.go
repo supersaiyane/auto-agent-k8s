@@ -2,12 +2,15 @@ package kube
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	k8stesting "k8s.io/client-go/testing"
 
 	"github.com/supersaiyane/auto-agent-k8s/internal/policy"
 	"github.com/supersaiyane/auto-agent-k8s/internal/ratelimit"
@@ -72,5 +75,43 @@ func TestNodePressure_EvictsOnlyAllowlistedNamespaces(t *testing.T) {
 	}
 	if len(evictions) != 1 {
 		t.Fatalf("expected one eviction (namespace default only), got %v", rec.all())
+	}
+}
+
+func TestNodePressure_DisabledOrCordonFailed(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		enabled, pressure bool
+	}{
+		{"disabled", false, true}, {"disabled recovery", false, false}, {"failed patch", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			deps, kc := newHandlerTestDeps(t)
+			openGuardrails(deps)
+			deps.NodeName = "node-1"
+			deps.NodeRemediation = tc.enabled
+			n := seedNode(t, ctx, kc, tc.pressure, !tc.pressure)
+			seedPod(t, ctx, kc, "api", "node-1")
+			kc.PrependReactor("patch", "nodes", func(k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, errors.New("cordon refused")
+			})
+			kc.ClearActions()
+			handleNodePressure(ctx, deps, n, n)
+			if got := kc.Actions(); len(got) != 0 && !tc.enabled || tc.enabled && (len(got) != 1 || got[0].GetVerb() != "patch") {
+				t.Fatalf("unexpected actions: %v", got)
+			}
+		})
+	}
+}
+
+func TestRBAC_NodeRemediationOptIn(t *testing.T) {
+	for _, scope := range []string{"agent.fixNamespaces={default}", "rbac.fixAnywhere=true"} {
+		grants := grantsByAccount(t, "--set", scope, "--set", "agent.nodeRemediation=true")
+		for _, p := range []perm{{"", "nodes", "patch"}, {"", "pods/eviction", "create"}} {
+			if !grants["auto-agent-node"][p] || grants["auto-agent"][p] {
+				t.Errorf("%s: expected only node agent to have %v", scope, p)
+			}
+		}
 	}
 }

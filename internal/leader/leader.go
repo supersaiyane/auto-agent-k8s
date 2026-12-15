@@ -3,6 +3,7 @@ package leader
 import (
 	"context"
 	"os"
+	"sync"
 	"sync/atomic"
 
 	"k8s.io/client-go/kubernetes"
@@ -12,11 +13,23 @@ import (
 )
 
 type Elector struct {
-	leader  int32
+	mu      sync.Mutex
+	term    context.Context
 	current atomic.Value // string: the identity holding the lease
 }
 
-func (e *Elector) IsLeader() bool { return atomic.LoadInt32(&e.leader) == 1 }
+// Term returns the current lease context, or nil on a standby.
+// client-go cancels this context when renewal stops.
+func (e *Elector) Term() context.Context {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.term == nil || e.term.Err() != nil {
+		return nil
+	}
+	return e.term
+}
+
+func (e *Elector) IsLeader() bool { return e.Term() != nil }
 
 // Leader is the identity (pod name) of the current leader, or "" before
 // one is known. A standby controller proxies to it (ADR-001).
@@ -51,26 +64,39 @@ func Start(ctx context.Context, kc kubernetes.Interface, namespace, name, identi
 		klog.Fatalf("failed to create leader lock: %v", err)
 	}
 
-	go leaderelection.RunOrDie(ctx, leaderelection.LeaderElectionConfig{
+	cfg := leaderelection.LeaderElectionConfig{
 		Lock:            lock,
 		ReleaseOnCancel: true,
 		LeaseDuration:   15e9, // 15s
 		RenewDeadline:   10e9, // 10s
 		RetryPeriod:     2e9,  // 2s
 		Callbacks: leaderelection.LeaderCallbacks{
-			OnStartedLeading: func(context.Context) {
+			OnStartedLeading: func(term context.Context) {
+				e.mu.Lock()
+				defer e.mu.Unlock()
+				// A delayed callback from an old election must not replace a new term.
+				if term.Err() != nil {
+					return
+				}
 				klog.Infof("acquired leader lease")
-				atomic.StoreInt32(&e.leader, 1)
+				e.term = term
 			},
 			OnStoppedLeading: func() {
 				klog.Infof("lost leader lease")
-				atomic.StoreInt32(&e.leader, 0)
+				e.mu.Lock()
+				e.term = nil
+				e.mu.Unlock()
 			},
 			OnNewLeader: func(identity string) {
 				klog.Infof("current leader: %s", identity)
 				e.current.Store(identity)
 			},
 		},
-	})
+	}
+	go func() {
+		for ctx.Err() == nil {
+			leaderelection.RunOrDie(ctx, cfg)
+		}
+	}()
 	return e
 }

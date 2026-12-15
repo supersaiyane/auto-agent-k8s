@@ -18,8 +18,9 @@ cordons and drains a node under pressure, reloads workloads after a config
 change.
 
 It ships in **dry-run**: it detects and records what it would do, and changes
-nothing until you set `agent.mode: fix`. Even then it acts only in the
-namespaces you name (the fix scope).
+nothing until you set `agent.mode: fix`. Workload changes are limited to the namespaces you name (the fix scope).
+Node pressure remediation requires a separate opt-in with `agent.nodeRemediation=true`.
+Cordoning affects scheduling across all namespaces on the node.
 
 ## Start here
 

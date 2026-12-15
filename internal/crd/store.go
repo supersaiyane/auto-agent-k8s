@@ -44,9 +44,16 @@ type Policy struct {
 	Anomalies         []AnomalyRule
 }
 
+// Ready reports whether the initial policy list has reached the store.
+// Static stores have no informer and are ready immediately.
+func (s *Store) Ready() bool {
+	return s == nil || s.synced == nil || s.synced()
+}
+
 type Store struct {
-	mu   sync.RWMutex
-	byNS map[string][]Policy
+	synced func() bool // set at startup, before the store is shared
+	mu     sync.RWMutex
+	byNS   map[string][]Policy
 }
 
 func NewStore() *Store { return &Store{byNS: make(map[string][]Policy)} }

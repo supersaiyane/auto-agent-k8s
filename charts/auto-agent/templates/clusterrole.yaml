@@ -107,7 +107,7 @@ rules:
   verbs: ["list"]
 - apiGroups: [""]
   resources: ["nodes"]
-  verbs: ["list", "watch", "patch"]
+  verbs: ["list", "watch"{{ if .Values.agent.nodeRemediation }}, "patch"{{ end }}]
 - apiGroups: ["autoagent.io"]
   resources: ["autoremediationpolicies"]
   verbs: ["get", "list", "watch"]
