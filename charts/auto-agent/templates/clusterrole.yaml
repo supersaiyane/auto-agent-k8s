@@ -23,10 +23,10 @@ rules:
   resources: ["events", "namespaces", "limitranges", "persistentvolumeclaims", "resourcequotas", "services"]
   verbs: ["list"]
 - apiGroups: ["apps"]
-  resources: ["deployments"]
+  resources: ["deployments", "replicasets"]
   verbs: ["get", "list"]
 - apiGroups: ["apps"]
-  resources: ["replicasets", "controllerrevisions"]
+  resources: ["controllerrevisions"]
   verbs: ["list"]   # controllerrevisions: the terminal's rollout history sts/<name>
 # The terminal's describe (PLAN-003): one object at a time, read-only.
 - apiGroups: [""]

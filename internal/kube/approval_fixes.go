@@ -37,18 +37,29 @@ func approvalCtx() (context.Context, context.CancelFunc) {
 // propose function goes through buildFix, so a stored approval applies
 // exactly what a fresh one would.
 type fixSpec struct {
-	Action    string   `json:"action"`
-	Namespace string   `json:"namespace"`
-	Name      string   `json:"name"`             // the object changed
-	Kind      string   `json:"kind,omitempty"`   // raise_cpu_limit: Deployment, StatefulSet or DaemonSet
-	Target    string   `json:"target,omitempty"` // raise_hpa_max: the workload the autoscaler scales
-	From      int32    `json:"from,omitempty"`
-	To        int32    `json:"to,omitempty"`
-	Size      string   `json:"size,omitempty"` // expand_pvc, e.g. "20Gi"
-	Pods      []string `json:"pods,omitempty"`
-	Container string   `json:"container,omitempty"`
-	CPU       string   `json:"cpu,omitempty"`
-	Job       string   `json:"job,omitempty"` // run_cronjob_now: the Job to create
+	UID         types.UID            `json:"uid,omitempty"`
+	Generation  int64                `json:"generation,omitempty"`
+	Version     string               `json:"version,omitempty"`
+	WorkloadUID types.UID            `json:"workloadUID,omitempty"`
+	PodUIDs     map[string]types.UID `json:"podUIDs,omitempty"`
+	SourcePod   string               `json:"sourcePod,omitempty"`
+	FromCPU     string               `json:"fromCPU,omitempty"`
+	Action      string               `json:"action"`
+	Namespace   string               `json:"namespace"`
+	Name        string               `json:"name"`             // the object changed
+	Kind        string               `json:"kind,omitempty"`   // raise_cpu_limit: Deployment, StatefulSet or DaemonSet
+	Target      string               `json:"target,omitempty"` // raise_hpa_max: the workload the autoscaler scales
+	From        int32                `json:"from,omitempty"`
+	To          int32                `json:"to,omitempty"`
+	Size        string               `json:"size,omitempty"` // expand_pvc, e.g. "20Gi"
+	Pods        []string             `json:"pods,omitempty"`
+	Container   string               `json:"container,omitempty"`
+	CPU         string               `json:"cpu,omitempty"`
+	Job         string               `json:"job,omitempty"` // run_cronjob_now: the Job to create
+
+	// Fresh write preconditions are never taken from the stored queue.
+	writeVersion string
+	podVersions  map[string]string
 }
 
 var errUnknownFix = errors.New("unknown fix")
@@ -81,7 +92,9 @@ func buildFix(deps *Deps, s fixSpec) (*mutation, error) {
 
 // proposeHPAMax raises an autoscaler's maxReplicas.
 func proposeHPAMax(deps *Deps, hpa *autoscalingv2.HorizontalPodAutoscaler, target string, to int32) *mutation {
-	return mustFix(deps, fixSpec{Action: "raise_hpa_max", Namespace: hpa.Namespace, Name: hpa.Name, Target: target, From: hpa.Spec.MaxReplicas, To: to})
+	m := mustFix(deps, fixSpec{Action: "raise_hpa_max", UID: hpa.UID, Generation: hpa.Generation, Namespace: hpa.Namespace, Name: hpa.Name, Target: target, From: hpa.Spec.MaxReplicas, To: to})
+	m.bindTarget = bindWorkload
+	return m
 }
 
 // mustFix builds a spec whose action is one of the cases above.
@@ -102,14 +115,14 @@ func hpaMaxFix(deps *Deps, s fixSpec) *mutation {
 			ctx, cancel := approvalCtx()
 			defer cancel()
 			_, err := deps.Client.AutoscalingV2().HorizontalPodAutoscalers(ns).Patch(ctx, name, types.MergePatchType,
-				mergePatch(map[string]any{"spec": map[string]any{"maxReplicas": to}}), metav1.PatchOptions{})
+				mergePatch(map[string]any{"metadata": s.guard(), "spec": map[string]any{"maxReplicas": to}}), metav1.PatchOptions{})
 			return err
 		}}
 }
 
 // proposeResume resumes a paused Deployment.
 func proposeResume(deps *Deps, d *appsv1.Deployment) *mutation {
-	return mustFix(deps, fixSpec{Action: "resume_deployment", Namespace: d.Namespace, Name: d.Name})
+	return mustFix(deps, fixSpec{Action: "resume_deployment", UID: d.UID, Generation: d.Generation, Namespace: d.Namespace, Name: d.Name})
 }
 
 func resumeFix(deps *Deps, s fixSpec) *mutation {
@@ -120,14 +133,14 @@ func resumeFix(deps *Deps, s fixSpec) *mutation {
 			ctx, cancel := approvalCtx()
 			defer cancel()
 			_, err := deps.Client.AppsV1().Deployments(ns).Patch(ctx, name, types.MergePatchType,
-				mergePatch(map[string]any{"spec": map[string]any{"paused": false}}), metav1.PatchOptions{})
+				mergePatch(map[string]any{"metadata": s.guard(), "spec": map[string]any{"paused": false}}), metav1.PatchOptions{})
 			return err
 		}}
 }
 
 // proposeExpandPVC grows a claim whose StorageClass allows expansion.
-func proposeExpandPVC(deps *Deps, ns, claim string, gi int64) *mutation {
-	return mustFix(deps, fixSpec{Action: "expand_pvc", Namespace: ns, Name: claim, Size: fmt.Sprintf("%dGi", gi)})
+func proposeExpandPVC(deps *Deps, pvc *corev1.PersistentVolumeClaim, gi int64) *mutation {
+	return mustFix(deps, fixSpec{Action: "expand_pvc", UID: pvc.UID, Version: pvc.ResourceVersion, Namespace: pvc.Namespace, Name: pvc.Name, Size: fmt.Sprintf("%dGi", gi)})
 }
 
 func expandPVCFix(deps *Deps, s fixSpec) *mutation {
@@ -139,7 +152,7 @@ func expandPVCFix(deps *Deps, s fixSpec) *mutation {
 			ctx, cancel := approvalCtx()
 			defer cancel()
 			_, err := deps.Client.CoreV1().PersistentVolumeClaims(ns).Patch(ctx, claim, types.MergePatchType,
-				mergePatch(map[string]any{"spec": map[string]any{"resources": map[string]any{"requests": map[string]any{"storage": size}}}}),
+				mergePatch(map[string]any{"metadata": s.guard(), "spec": map[string]any{"resources": map[string]any{"requests": map[string]any{"storage": size}}}}),
 				metav1.PatchOptions{})
 			return err
 		}}
@@ -147,8 +160,8 @@ func expandPVCFix(deps *Deps, s fixSpec) *mutation {
 
 // proposeDeleteStuck deletes DaemonSet pods that stay not ready; the
 // DaemonSet recreates each on its node.
-func proposeDeleteStuck(deps *Deps, ds *appsv1.DaemonSet, pods []string) *mutation {
-	return mustFix(deps, fixSpec{Action: "delete_stuck_pods", Namespace: ds.Namespace, Name: ds.Name, Pods: append([]string(nil), pods...)})
+func proposeDeleteStuck(deps *Deps, ds *appsv1.DaemonSet, pods []string, ids map[string]types.UID) *mutation {
+	return mustFix(deps, fixSpec{Action: "delete_stuck_pods", UID: ds.UID, Generation: ds.Generation, Namespace: ds.Namespace, Name: ds.Name, PodUIDs: ids, Pods: append([]string(nil), pods...)})
 }
 
 func deleteStuckFix(deps *Deps, s fixSpec) *mutation {
@@ -160,7 +173,8 @@ func deleteStuckFix(deps *Deps, s fixSpec) *mutation {
 			ctx, cancel := approvalCtx()
 			defer cancel()
 			for _, p := range pods {
-				if err := deps.Client.CoreV1().Pods(ns).Delete(ctx, p, metav1.DeleteOptions{}); err != nil {
+				uid, rv := s.PodUIDs[p], s.podVersions[p]
+				if err := deps.Client.CoreV1().Pods(ns).Delete(ctx, p, metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: &uid, ResourceVersion: &rv}}); err != nil {
 					return fmt.Errorf("delete pod %s: %w", p, err)
 				}
 			}
@@ -181,11 +195,10 @@ func manualJobName(cron string, now time.Time) string {
 // proposeRunNow starts one Job from a CronJob's template, as
 // `kubectl create job --from=cronjob/<name>` does.
 func proposeRunNow(deps *Deps, cj *batchv1.CronJob, now time.Time) *mutation {
-	return mustFix(deps, fixSpec{Action: "run_cronjob_now", Namespace: cj.Namespace, Name: cj.Name, Job: manualJobName(cj.Name, now)})
+	return mustFix(deps, fixSpec{Action: "run_cronjob_now", UID: cj.UID, Version: cj.ResourceVersion, Namespace: cj.Namespace, Name: cj.Name, Job: manualJobName(cj.Name, now)})
 }
 
-// runNowFix reads the CronJob when the change is applied, so the Job runs
-// the template as it is at approval time, as kubectl would.
+// Recheck the CronJob version immediately before creating the approved Job.
 func runNowFix(deps *Deps, s fixSpec) *mutation {
 	ns, cron, jobName := s.Namespace, s.Name, s.Job
 	return &mutation{Namespace: ns, Workload: "cronjob/" + cron, Reason: "CronJobMissed", ActionType: s.Action,
@@ -196,6 +209,9 @@ func runNowFix(deps *Deps, s fixSpec) *mutation {
 			cj, err := deps.Client.BatchV1().CronJobs(ns).Get(ctx, cron, metav1.GetOptions{})
 			if err != nil {
 				return fmt.Errorf("read cronjob %s: %w", cron, err)
+			}
+			if cj.UID != s.UID || cj.ResourceVersion != s.Version || cj.DeletionTimestamp != nil {
+				return ErrApprovalStale
 			}
 			_, err = deps.Client.BatchV1().Jobs(ns).Create(ctx, jobFromCronJob(cj, jobName), metav1.CreateOptions{})
 			return err
@@ -240,9 +256,9 @@ func templateOwner(p *corev1.Pod) (kind, name string, ok bool) {
 
 // cpuLimitPatch is the strategic merge patch that sets one container's CPU
 // limit; containers are matched by name and the others are left alone.
-func cpuLimitPatch(container, cpu string) ([]byte, error) {
-	return json.Marshal(map[string]any{"spec": map[string]any{"template": map[string]any{"spec": map[string]any{
-		"containers": []map[string]any{{"name": container, "resources": map[string]any{"limits": map[string]any{"cpu": cpu}}}}}}}})
+func cpuLimitPatch(s fixSpec) ([]byte, error) {
+	return json.Marshal(map[string]any{"metadata": s.guard(), "spec": map[string]any{"template": map[string]any{"spec": map[string]any{
+		"containers": []map[string]any{{"name": s.Container, "resources": map[string]any{"limits": map[string]any{"cpu": s.CPU}}}}}}}})
 }
 
 // proposeCPULimit raises one container's CPU limit in its workload's pod
@@ -252,11 +268,19 @@ func proposeCPULimit(deps *Deps, p *corev1.Pod, container string, to *resource.Q
 	if !ok {
 		return nil, nil
 	}
-	return buildFix(deps, fixSpec{Action: "raise_cpu_limit", Namespace: p.Namespace, Name: name, Kind: kind, Container: container, CPU: to.String()})
+	var from string
+	if c := containerSpec(p, container); c != nil {
+		from = c.Resources.Limits.Cpu().String()
+	}
+	m, err := buildFix(deps, fixSpec{Action: "raise_cpu_limit", UID: p.UID, SourcePod: p.Name, FromCPU: from, Namespace: p.Namespace, Name: name, Kind: kind, Container: container, CPU: to.String()})
+	if err == nil {
+		m.bindTarget = bindWorkload
+	}
+	return m, err
 }
 
 func cpuLimitFix(deps *Deps, s fixSpec) (*mutation, error) {
-	body, err := cpuLimitPatch(s.Container, s.CPU)
+	body, err := cpuLimitPatch(s)
 	if err != nil {
 		return nil, fmt.Errorf("cpu limit patch: %w", err)
 	}

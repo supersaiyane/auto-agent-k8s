@@ -1,6 +1,6 @@
 # Feature Status: What's Running vs What Needs Configuration
 
-These entries describe the source on `master`. Check the
+These entries describe the source in this checkout. Check the
 [chart and image revision](../GUIDE.md#45-upgrade-and-uninstall) and
 [remaining safety issues](../../tasks/ISSUES.md) before enabling fixes.
 
@@ -8,6 +8,8 @@ These entries describe the source on `master`. Check the
 
 | Feature | Proof | Notes |
 |---------|-------|-------|
+| **Watcher overload** | Coalesced cache rescan on saturation. See `internal/kube/watch_queue.go` and `TestWatcherOverflowReconcilesLatestOnce`. | Live capacity validation pending |
+| **Dry-run limits** | Per-agent cumulative simulation reads live reservations without spending them. See `internal/kube/simulation.go` and `TestSimulationMatchesLiveSequence`. | No shared simulated counters across nodes |
 | **Issue detectors** | Pod handlers in `internal/kube/watcher.go`; leader checks listed in `leaderChecks` (`cmd/auto-agent/run.go`); each audited and tested in `internal/kube/*_audit_test.go` (PLAN-002 phase 12); `TestEveryDetectorHasATest`, `TestEveryLeaderCheckHasATest` | Pod, node, workload, storage, network and security checks, each with its fix-ladder rung |
 | **Pod deletion (fix mode)** | `tryFixAction: SUCCESS` in agent logs | Deletes crashing pods, controller recreates them |
 | **Fix verification** | A fix counts only when the Deployment has fully rolled out (spec observed, every replica updated and ready) and stays healthy for a minute; a failed read is counted (ISS-038). Code: `internal/kube/fixtracker.go`. Tests: `TestAudit_VerifyFixes`, `TestDeploymentRecovered`, `TestVerifyFixes_FlappingAndReadErrors` | Not fixed after 15 minutes |
@@ -27,7 +29,7 @@ These entries describe the source on `master`. Check the
 | **Network checks** (PLAN-002 phase 14) | `internal/kube/netprobe.go` (node probes), `netchecks.go` (leader); `netchecks_test.go` | Per-node DNS, Service and egress probes; sandbox/CNI failures; kube-proxy and CNI pods (when kube-system is watched); NetworkPolicy blocks; conntrack and CoreDNS (Prometheus); Ingress TLS secrets |
 | **Namespace selector** | `internal/httpapi/ui/app.js` (`fillNamespaces`, `inNs`); `make ui-test` | Filters every tab; never changes what the agent does |
 | **Audit log** | Actions logged to `audit.jsonl` | Persistent on hostPath volume |
-| **CRD controller** | Watches AutoRemediationPolicy resources; every field takes effect (ISS-037): restartStuckPods, scale min, max, step and allowHPAOverride, cooldown, maxActionsPerHour, requireApproval, slackChannel, ticketing. Dry-run and `agent gate` show the same refusals (ISS-081). Code: `internal/kube/policycheck.go`, `scaler.go` (`scaleLimitsFor`), `handlers.go` (`postIncident`, `createTicket`). Tests: `TestPolicyRefusal_GateAndDryRun`, `TestEvaluateAndScale_PolicyStepMinAndHPAOverride`, `TestEvaluateAndScale_PolicyCooldown`, `TestPolicySlackChannelAndTicketing` | Policies loaded into in-memory cache |
+| **CRD controller** | Watches AutoRemediationPolicy resources; every field takes effect (ISS-037): restartStuckPods, scale min, max, step and allowHPAOverride, cooldown, maxActionsPerHour, requireApproval, slackChannel, ticketing. Dry-run reads shared hourly reservations. The terminal lists namespace policies. Shared limits await live validation (ISS-113, `internal/kube/budget.go`, `TestBudgetLastSlotAcrossAgents`). Code: `internal/kube/policycheck.go`, `scaler.go` (`scaleLimitsFor`), `handlers.go` (`postIncident`, `createTicket`). Tests: `TestPolicyRefusal_GateAndDryRun`, `TestEvaluateAndScale_PolicyStepMinAndHPAOverride`, `TestEvaluateAndScale_PolicyCooldown`, `TestPolicySlackChannelAndTicketing` | Policies loaded into in-memory cache |
 | **Admission webhook** | Validates limits, probes and blocked images over TLS; the chart provides the certificate (cert-manager or a Secret), the agent reloads it on renewal (ISS-032). Code: `internal/webhook/validator.go`, `charts/auto-agent/templates/webhook.yaml`. Tests: `TestValidate`, `TestStart_ServesAndReloadsCertificate`, `TestStart_FailsClosed`; `make e2e` denies a Deployment without limits | Set `webhook.enabled` |
 
 ## Added in PLAN-002 phase 10 (2026-10-08)
@@ -144,7 +146,7 @@ defaults. Keep credentials outside version control.
 
 | Feature | Status | Code | Test |
 | --- | --- | --- | --- |
-| Approval queue: holds the exact change, expires after `approvals.ttl` (30m), submitted at most once through the gate. Recheck the target before approval (ISS-115); replays, expired and rejected items refused; the audit names the approver | Working; off until `approvals.groups` is set; fix mode and fix scope only; stored in the `auto-agent-approvals` ConfigMap, so it survives a restart and a leader change (ISS-078, ADR-003, 2026-10-12) | `internal/kube/approvals.go`, `approval_store.go` | `TestApprovals_ApproveAppliesOnceAndRecordsApprover`, `TestApprovals_ExpiredAndRejectedAreRefused`, `TestApprovals_GuardrailsCheckedAgainAtApproval`, `TestApprovals_SurviveARestart`, `TestApprovals_TwoControllersShareOneQueue`, `TestApprovals_WriteAheadNeverAppliesTwice`, `TestApprovals_FailedStoreWriteAppliesNothing`; kind e2e approves on a new leader after the old one is deleted |
+| Approval queue: holds the exact change, expires after `approvals.ttl` (30m), submitted at most once through the gate. Target identity, preconditions and live selectors rechecked (ISS-115); replays, expired and rejected items refused; the audit names the approver | Working; off until `approvals.groups` is set; fix mode and fix scope only; stored in the `auto-agent-approvals` ConfigMap, so it survives a restart and a leader change (ISS-078, ADR-003, 2026-10-12) | `internal/kube/approvals.go`, `approval_store.go` | `TestApprovalIdentityReplacementAfterRestart`, `TestApprovalPreconditions`, `TestApprovals_ApproveAppliesOnceAndRecordsApprover`, `TestApprovals_ExpiredAndRejectedAreRefused`, `TestApprovals_GuardrailsCheckedAgainAtApproval`, `TestApprovals_SurviveARestart`, `TestApprovals_TwoControllersShareOneQueue`, `TestApprovals_WriteAheadNeverAppliesTwice`, `TestApprovals_FailedStoreWriteAppliesNothing`; kind e2e approves on a new leader after the old one is deleted |
 | Slack Approve and Reject buttons on the signed callback, listed users only | Working; needs `slack.signingSecret` and a Slack app with interactivity | `internal/httpapi/approvals.go`, `slack_actions.go` | `TestSlackActions_ApproveAndRejectNeedAListedApprover` |
 | Dashboard Approvals tab and `/api/approvals` (list, reject; never approve) | Working | `internal/httpapi/approvals.go`, `ui/app.js` | `TestAPI_ApprovalsListFiltersAndRejects` |
 | R3 changes: HPA maxReplicas, CPU limit (Deployment, StatefulSet, DaemonSet), claim expansion, Deployment resume, stuck DaemonSet pod delete, CronJob run now | Working behind approval | `internal/kube/approval_fixes.go` | `TestApprovalFixes_Changes`, `TestTemplateOwnerAndCPUPatch` |

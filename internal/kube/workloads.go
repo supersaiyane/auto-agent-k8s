@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -382,7 +383,9 @@ func valueOr(p *int32, def int32) int32 {
 }
 
 func parseRevision(s string) int64 {
-	var rev int64
-	fmt.Sscanf(s, "%d", &rev)
+	rev, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || rev < 0 {
+		return 0
+	}
 	return rev
 }

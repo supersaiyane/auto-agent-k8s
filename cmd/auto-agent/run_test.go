@@ -455,6 +455,9 @@ func TestImageMirror(t *testing.T) {
 // ISS-091: a refused approval names its reason once, and still maps to the
 // server's sentinel so it gets the right status code.
 func TestApprovalErr_KeepsTheReasonOnceAndTheStatus(t *testing.T) {
+	if !errors.Is(approvalErr(kube.ErrApprovalStale), httpapi.ErrApprovalConflict) {
+		t.Fatal("stale approval must return conflict")
+	}
 	decided := fmt.Errorf("%w: %s", kube.ErrApprovalDecided, "approved")
 	got := approvalErr(decided)
 	if got.Error() != "approval already decided: approved" {

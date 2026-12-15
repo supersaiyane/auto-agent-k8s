@@ -64,10 +64,7 @@ type Deps struct {
 	// default client (PLAN-002 9.2).
 	HTTPClient *http.Client
 
-	// handlerSlots bounds concurrent handlers; StartWatchers creates it.
-	handlerSlots chan struct{}
-	// inflight counts running handlers, so shutdown can wait for them
-	// before closing the audit log (ISS-054). A pointer: Deps is copied.
+	// inflight counts watcher workers and the rescan loop during shutdown.
 	inflight *sync.WaitGroup
 	Slack    SlackPoster
 	LLM      LLMDiagnoser

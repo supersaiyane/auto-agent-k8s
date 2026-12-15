@@ -23,11 +23,11 @@ scaling. See [the gate](../../internal/kube/gate.go) and
 
 ## What the limits cover
 
-Each agent process maintains its own in-memory counters. A policy shared by
-pods on different nodes can exceed its configured hourly target across those
-nodes. Within a process, concurrent handlers can both pass a check before
-either records success. Restarting clears the counters. See
-[ISS-113](../../tasks/ISSUES.md) and [configuration defaults](../CONFIGURATION.md).
+The [hourly policy budget](../adr/ADR-004-policy-budgets.md) is shared by
+controller and node agents. A failed attempt retains its reservation for
+the rolling hour. Previewing a decision spends nothing. Process restarts
+still clear local rate, blast radius and breaker counters.
+See [configuration defaults](../CONFIGURATION.md).
 
 ## Reviewing a queued fix
 
@@ -40,7 +40,30 @@ Check the audit trail and live object before taking further action.
 For example, a proposal to raise an HPA maximum from 10 to 15 becomes
 obsolete if an operator sets it to 25. Reject the old proposal. Recheck
 object identity, current values, workload labels and policy before approving.
-Automatic revalidation remains incomplete ([ISS-115](../../tasks/ISSUES.md)).
+[ISS-115](../../tasks/ISSUES.md) adds the following checks after the
+approver decision is stored. A blocked decision cannot be replayed.
+
+| Approved change | What the controller checks again |
+| --- | --- |
+| Raise HPA maximum | Autoscaler and target identities, current cap, sustained scaling pressure and current ceilings |
+| Resume Deployment | Same deployment generation, still paused |
+| Expand claim | Same claim version, requested growth and current StorageClass expansion permission |
+| Delete stuck DaemonSet pods | Original owner and pod identities, readiness duration and ownership for every selected pod before deletion |
+| Start a Job | Original CronJob identity and version, suspension and a final read before creation |
+| Raise CPU limit | Original pod and owner, ReplicaSet chain where applicable, current template container and prior CPU limit |
+
+For policy matching the controller reads current pod template labels or
+claim labels. Patches carry the current resource version. Each pod delete
+has UID and version preconditions. Older records without identity fail
+closed. Reject pending items from older builds and wait for fresh proposals.
+Use a coordinated controller upgrade so an older leader cannot bypass
+these checks. The controller now needs ReplicaSet get access.
+
+Kubernetes does not apply a multi-object transaction here. A related object
+can change after validation, and a batch deletion can partially complete.
+Inspect the live workload after a conflict. Review the
+[implementation](../../internal/kube/approval_identity.go) and
+[regressions](../../internal/kube/approval_identity_test.go).
 
 ## Node safety
 

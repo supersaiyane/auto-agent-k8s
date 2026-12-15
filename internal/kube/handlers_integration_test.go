@@ -50,7 +50,9 @@ func TestHandleCrashLoop_DeletesPod(t *testing.T) {
 			Containers: []corev1.Container{{Name: "app", Image: "api:v1"}},
 		},
 	}
-	kc.CoreV1().Pods("default").Create(ctx, pod, metav1.CreateOptions{})
+	if _, err := kc.CoreV1().Pods("default").Create(ctx, pod, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	handleCrashLoop(ctx, deps, pod, "app")
 
@@ -79,7 +81,9 @@ func TestHandleCrashLoop_SuggestMode_NoDeletion(t *testing.T) {
 			Containers: []corev1.Container{{Name: "app", Image: "api:v1"}},
 		},
 	}
-	kc.CoreV1().Pods("default").Create(ctx, pod, metav1.CreateOptions{})
+	if _, err := kc.CoreV1().Pods("default").Create(ctx, pod, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	handleCrashLoop(ctx, deps, pod, "app")
 
@@ -102,7 +106,9 @@ func TestHandleCrashLoop_RateLimited(t *testing.T) {
 			Containers: []corev1.Container{{Name: "app", Image: "api:v1"}},
 		},
 	}
-	kc.CoreV1().Pods("default").Create(ctx, pod, metav1.CreateOptions{})
+	if _, err := kc.CoreV1().Pods("default").Create(ctx, pod, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	handleCrashLoop(ctx, deps, pod, "app")
 
@@ -134,7 +140,9 @@ func TestHandlePodUpdate_Dedup(t *testing.T) {
 			},
 		},
 	}
-	kc.CoreV1().Pods("default").Create(ctx, pod, metav1.CreateOptions{})
+	if _, err := kc.CoreV1().Pods("default").Create(ctx, pod, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	// First call should process
 	handlePodUpdate(ctx, deps, pod, pod)

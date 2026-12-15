@@ -166,7 +166,7 @@ func checkVolumeFullness(ctx context.Context, deps *Deps, nsRe string) {
 		expandable, class := volumeExpandable(ctx, deps, pvc)
 		if expandable && !capacity.IsZero() {
 			gi := int64(math.Ceil(float64(capacity.Value()) * growthFactor / (1 << 30)))
-			f.Target, f.Proposal = RungApprove, proposeExpandPVC(deps, ns, claim, gi)
+			f.Target, f.Proposal = RungApprove, proposeExpandPVC(deps, pvc, gi)
 			f.Details = []string{fmt.Sprintf("Capacity %s; StorageClass `%s` allows expansion.", capacity.String(), class)}
 			f.Fix = fmt.Sprintf("expand the claim to %dGi: `kubectl patch pvc -n %s %s -p '{\"spec\":{\"resources\":{\"requests\":{\"storage\":\"%dGi\"}}}}'`", gi, ns, claim, gi)
 		} else {

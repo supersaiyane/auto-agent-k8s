@@ -300,3 +300,31 @@ subjects:
 - kind: ServiceAccount
   name: auto-agent-node
   namespace: {{ include "auto-agent.namespace" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: auto-agent-budgets
+  namespace: {{ include "auto-agent.namespace" . }}
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: ["auto-agent-budgets"]
+  verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: auto-agent-budgets
+  namespace: {{ include "auto-agent.namespace" . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: auto-agent-budgets
+subjects:
+- kind: ServiceAccount
+  name: auto-agent
+  namespace: {{ include "auto-agent.namespace" . }}
+- kind: ServiceAccount
+  name: auto-agent-node
+  namespace: {{ include "auto-agent.namespace" . }}

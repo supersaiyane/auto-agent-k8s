@@ -140,6 +140,11 @@ func (a *Approvals) propose(deps *Deps, m mutation, summary string, now time.Tim
 	if a.store != nil && m.Fix == nil {
 		return nil, false, fmt.Errorf("%w: %s cannot be stored", errApprovalStore, m.ActionType)
 	}
+	if m.bindTarget != nil {
+		if err := m.bindTarget(deps, &m); err != nil {
+			return nil, false, err
+		}
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	var (
@@ -178,6 +183,9 @@ func (a *Approvals) propose(deps *Deps, m mutation, summary string, now time.Tim
 // two proposals for one CronJob are the same change whatever the name.
 func sameChange(a, b mutation) bool {
 	if a.ActionType != b.ActionType || a.Namespace != b.Namespace || a.Workload != b.Workload {
+		return false
+	}
+	if !sameIdentity(a.Fix, b.Fix) {
 		return false
 	}
 	if a.ActionType == "run_cronjob_now" {
@@ -252,6 +260,13 @@ func ApproveFix(ctx context.Context, deps *Deps, id, user string) (string, error
 		return "", err
 	}
 
+	fresh, err := refreshApproval(ctx, deps, m)
+	if err != nil {
+		auditAction(deps, m.ActionType, m.Namespace, m.Workload, m.Pod, m.Reason, "blocked", "approval by "+user+": "+err.Error())
+		a.recordResult(deps, id, "blocked")
+		return "", err
+	}
+	m = fresh
 	m.ApprovedBy = user
 	out, msg := applyMutation(ctx, deps, m)
 	a.recordResult(deps, id, outcomeNames[out])

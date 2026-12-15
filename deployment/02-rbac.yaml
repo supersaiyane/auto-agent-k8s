@@ -51,10 +51,10 @@ rules:
   resources: ["events", "namespaces", "limitranges", "persistentvolumeclaims", "resourcequotas", "services"]
   verbs: ["list"]
 - apiGroups: ["apps"]
-  resources: ["deployments"]
+  resources: ["deployments", "replicasets"]
   verbs: ["get", "list"]
 - apiGroups: ["apps"]
-  resources: ["replicasets", "controllerrevisions"]
+  resources: ["controllerrevisions"]
   verbs: ["list"]   # controllerrevisions: the terminal's rollout history sts/<name>
 # The terminal's describe (PLAN-003): one object at a time, read-only.
 - apiGroups: [""]
@@ -369,6 +369,18 @@ rules:
 ---
 # Source: auto-agent/templates/roles.yaml
 apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: auto-agent-budgets
+  namespace: auto-agent
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: ["auto-agent-budgets"]
+  verbs: ["get", "patch"]
+---
+# Source: auto-agent/templates/roles.yaml
+apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: auto-agent-write
@@ -512,6 +524,24 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: auto-agent-config
+subjects:
+- kind: ServiceAccount
+  name: auto-agent
+  namespace: auto-agent
+- kind: ServiceAccount
+  name: auto-agent-node
+  namespace: auto-agent
+---
+# Source: auto-agent/templates/roles.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: auto-agent-budgets
+  namespace: auto-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: auto-agent-budgets
 subjects:
 - kind: ServiceAccount
   name: auto-agent

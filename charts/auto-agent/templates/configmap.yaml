@@ -97,3 +97,10 @@ data:
   IMAGE_MIRROR_ENABLED: "{{ .Values.images.mirror.enabled }}"
   IMAGE_MIRROR_PREFIX: "{{ .Values.images.mirror.prefix }}"
   IMAGE_MIRROR_ALLOWLIST: "{{ join "," .Values.images.mirror.allowList }}"
+---
+# Runtime entries belong to the agents. Do not render data on upgrades.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auto-agent-budgets
+  namespace: {{ include "auto-agent.namespace" . }}

@@ -55,8 +55,8 @@ func SaveFixScope(ctx context.Context, deps *Deps, ns string, names []string, fr
 var errNotAgentSetting = errors.New("not one of the agent's own ConfigMaps")
 
 // agentSettings are the only objects writeAgentSetting may write (ADR-002,
-// ADR-003): the fix scope choice and the approval queue.
-var agentSettings = map[string]bool{policy.ScopeConfigMap: true, ApprovalsConfigMap: true}
+// ADR-003, ADR-004): scope, approvals and policy reservations.
+var agentSettings = map[string]bool{policy.ScopeConfigMap: true, ApprovalsConfigMap: true, budgetConfigMap: true}
 
 // writeAgentSetting runs a write to one of the agent's own ConfigMaps,
 // named by name. It exists so the mutation guard can tell these writes from

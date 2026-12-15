@@ -493,3 +493,13 @@ func TestIncidents_OneNameAcrossARollout(t *testing.T) {
 		t.Fatalf("one app is one incident across a rollout: %+v", got)
 	}
 }
+
+func TestRevisionParsing(t *testing.T) {
+	for input, want := range map[string]int64{"27": 27, "": 0, "4bad": 0, "-2": 0, "9223372036854775808": 0} {
+		d := &appsv1.Deployment{}
+		d.Annotations = map[string]string{"deployment.kubernetes.io/revision": input}
+		if parseDeployRevision(d) != want || parseRevision(input) != want {
+			t.Errorf("invalid revision parse for %q", input)
+		}
+	}
+}

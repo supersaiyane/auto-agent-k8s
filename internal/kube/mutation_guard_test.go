@@ -25,9 +25,9 @@ var groupVersion = regexp.MustCompile(`^[A-Z][A-Za-z]*V[0-9]+((alpha|beta)[0-9]+
 var gateEntryPoints = map[string]bool{"applyMutation": true, "tryFixAction": true, "writeAgentSetting": true}
 
 // agentSettingNames are the only constants writeAgentSetting may be called
-// with (ADR-002, ADR-003): a write to any other object is remediation and
+// with (ADR-002, ADR-003, ADR-004): a write to any other object is remediation and
 // must go through applyMutation.
-var agentSettingNames = map[string]bool{"ScopeConfigMap": true, "ApprovalsConfigMap": true}
+var agentSettingNames = map[string]bool{"ScopeConfigMap": true, "ApprovalsConfigMap": true, "budgetConfigMap": true}
 
 // namesAgentSetting reports whether a writeAgentSetting call names one of
 // the agent's own ConfigMaps by its constant.

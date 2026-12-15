@@ -50,7 +50,8 @@ func (b *blockSlack) PostBlocks(bl []map[string]interface{}) error {
 }
 
 func testHPA() *autoscalingv2.HorizontalPodAutoscaler {
-	return &autoscalingv2.HorizontalPodAutoscaler{ObjectMeta: metav1.ObjectMeta{Name: "web", Namespace: "default"},
+	return &autoscalingv2.HorizontalPodAutoscaler{ObjectMeta: metav1.ObjectMeta{Name: "web", Namespace: "default", UID: "hpa", ResourceVersion: "1"},
+		Status: autoscalingv2.HorizontalPodAutoscalerStatus{Conditions: []autoscalingv2.HorizontalPodAutoscalerCondition{{Type: autoscalingv2.ScalingLimited, Status: corev1.ConditionTrue, Reason: "TooManyReplicas"}}},
 		Spec: autoscalingv2.HorizontalPodAutoscalerSpec{MaxReplicas: 4,
 			ScaleTargetRef: autoscalingv2.CrossVersionObjectReference{Kind: "Deployment", Name: "web"}}}
 }
@@ -59,6 +60,12 @@ func testHPA() *autoscalingv2.HorizontalPodAutoscaler {
 // test moves.
 func approvalHarness(t *testing.T, approvers []string, objs ...runtime.Object) (*findingHarness, *blockSlack, *time.Time) {
 	t.Helper()
+	for _, obj := range objs {
+		if _, ok := obj.(*autoscalingv2.HorizontalPodAutoscaler); ok {
+			objs = append(objs, &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "web", Namespace: "default", UID: "web", ResourceVersion: "1"}})
+			break
+		}
+	}
 	h := newFindingHarness(t, objs...)
 	bs := &blockSlack{}
 	now := testNow
@@ -258,7 +265,7 @@ func TestApprovalFixes_Changes(t *testing.T) {
 	ctx := context.Background()
 
 	for _, m := range []*mutation{proposeRunNow(h.deps, cj, testNow), proposeResume(h.deps, paused),
-		proposeExpandPVC(h.deps, "default", "data", 12), proposeDeleteStuck(h.deps, ds, []string{"agent-x"})} {
+		proposeExpandPVC(h.deps, pvc, 12), proposeDeleteStuck(h.deps, ds, []string{"agent-x"}, nil)} {
 		if err := m.Apply(); err != nil {
 			t.Fatalf("%s: %v", m.ActionType, err)
 		}
@@ -282,7 +289,7 @@ func TestApprovalFixes_Changes(t *testing.T) {
 	if _, err := h.deps.Client.CoreV1().Pods("default").Get(ctx, "agent-x", metav1.GetOptions{}); err == nil {
 		t.Fatal("stuck pod not deleted")
 	}
-	if err := proposeDeleteStuck(h.deps, ds, []string{"gone"}).Apply(); err == nil {
+	if err := proposeDeleteStuck(h.deps, ds, []string{"gone"}, nil).Apply(); err == nil {
 		t.Fatal("a failed delete must be returned")
 	}
 }

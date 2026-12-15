@@ -68,10 +68,18 @@
 | 2026-10-12 | Release prep on docs-release: ISS-109 (Trivy pin `.github/workflows/ci.yaml:145`), stale docs tidied, README rewritten with Upcoming features, changelog names v1.0.0 | In progress | README.md, docs/GUIDE.md, docs/wiki/08, 15, 19, 23, context_index.md, chart values comment, scripts/changelog.sh, .gitignore, tasks/ISSUES.md | `README.md` (Upcoming features), `scripts/changelog.sh:21`, `.github/workflows/ci.yaml:145` |
 | 2026-10-13 | v1.0.0 released: PR #22 merged (76ad62d), master CI and tag CI (run 38325629910) passed all four jobs, image pushed and signed. MIT LICENSE and README badges added locally, uncommitted, for the owner to push to master | Done (local changes pending push) | LICENSE (new), README.md:3-12 (badges) | `README.md:3`, `LICENSE:1` |
 | 2026-12-15 | PR #23 merged at `45be011` after v1.0.1 | Verification, mutation and kind tests passed | Node RBAC, initial policy sync, lease cancellation, dependency updates and release checks | [Status](../tasks/STATUS.md), [CI evidence](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49542446095) |
+| 2026-12-15 | Readiness review at `d944363` | CI and both supplied E2E logs passed. Local checks had environment limits. | Consolidated findings, documented cluster deletion risk and recorded the published digest. | [Open work](../tasks/ISSUES.md#open-work), [validation](../tasks/STATUS.md#validation) |
+| 2026-12-15 | ISS-120 and ISS-121 | Stub tests and workflow dependency checks passed locally | Shared kind lifecycle and raw CI job added. Live validation pending. | [Tracker](../tasks/ISSUES.md#open-work), [validation](../tasks/STATUS.md#validation) |
+| 2026-12-15 | ISS-113 | Local race tests passed, live kind pending | Shared hourly reservations, chart and raw grants, gate and regression tests | [ADR-004](adr/ADR-004-policy-budgets.md), [evidence](../tasks/STATUS.md#validation) |
+| 2026-12-15 | Approval, simulation, watcher and release work | Local regressions passed. Live verification pending. | Added identity checks, independent simulation windows, overflow recovery and chart packaging. Rechecked ISS-014. | [Tracker](../tasks/ISSUES.md#open-work), [scale plan](../tasks/STATUS.md#scale-validation) |
 
 ## Next action
 
-1. Confirm the [image job for the merge](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49545769920) before using a registry image. For a rollout, follow the [upgrade checklist](GUIDE.md#45-upgrade-and-uninstall).
-2. Start ISS-113 in `internal/kube/policycheck.go` and `internal/kube/gate.go`. Reproduce concurrent budget use across agent processes before changing the implementation.
-3. Address ISS-115 in `internal/kube/approval_fixes.go` and `internal/kube/approvals.go`. Cover target replacement, changed policy and recovery after leader failover.
-4. Keep remediation supervised until these tests pass. Continue with [ISS-117 through ISS-119](../tasks/STATUS.md#remaining-work).
+Verify the working tree on a Docker host before merging. Run full verification,
+mutation tests and both E2E targets. Check the shared ledger through a Helm
+upgrade and stale CronJob rejection after leadership changes. Verify raw E2E
+blocks publication when it fails. On an authorized push, inspect the signed
+digest, install the packaged chart on a disposable cluster and compare both
+agent images. Run the [scale plan](../tasks/STATUS.md#scale-validation) before
+claiming capacity. Keep writes supervised and record results in the
+[tracker](../tasks/ISSUES.md#open-work).

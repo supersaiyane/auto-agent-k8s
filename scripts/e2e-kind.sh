@@ -34,17 +34,9 @@ for p in 18080 18081 18089 18090 18091 18099 18100 18110 18120 18121; do
 	fi
 done
 
-cleanup() {
-	if [ "${KEEP:-0}" != "1" ]; then
-		kind delete cluster --name "$CLUSTER" >/dev/null 2>&1 || true
-	fi
-}
-trap cleanup EXIT
-
-if ! kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
-	log "creating kind cluster $CLUSTER"
-	kind create cluster --name "$CLUSTER" --wait 120s
-fi
+# shellcheck source=scripts/e2e-cluster.sh
+. "$(dirname "$0")/e2e-cluster.sh"
+create_test_cluster
 
 log "building and loading $IMAGE"
 docker build -t "$IMAGE" .
@@ -66,6 +58,16 @@ helm test auto-agent --kube-context "$CTX" -n "$NS_AGENT" --timeout 120s > /tmp/
 	|| { tail -20 /tmp/e2e-helm-test.txt; fail "helm test failed"; }
 grep -Eq "Phase: +Succeeded" /tmp/e2e-helm-test.txt || { tail -20 /tmp/e2e-helm-test.txt; fail "helm test did not succeed"; }
 log "helm test passed"
+
+log "checking shared reservations under both service accounts (ISS-113)"
+E2E_BUDGET_CONFIG="$KUBECONFIG" E2E_BUDGET_NS="$NS_AGENT" \
+	go test -tags kindbudget -count=1 -run '^TestKindBudget$' ./internal/kube
+
+budget_data() {
+	kubectl --context "$CTX" -n "$NS_AGENT" get configmap auto-agent-budgets -o jsonpath='{.data.reservations\.json}'
+}
+INITIAL_BUDGET=$(budget_data)
+[ -n "$INITIAL_BUDGET" ] || fail "shared reservation ledger is empty"
 
 log "applying an AutoRemediationPolicy that turns off restarts for the crasher (ISS-037)"
 kubectl --context "$CTX" apply -f - <<YAML
@@ -258,7 +260,8 @@ log "every controller and node agent applied the empty fix scope"
 helm upgrade auto-agent "$CHART" --kube-context "$CTX" -n "$NS_AGENT" --reuse-values --wait --timeout 180s >/dev/null
 scope_data | grep -q '"fixNamespaces":""' || fail "a Helm upgrade changed the dashboard choice: $(scope_data)"
 scope_json | grep -q '"choice":\[\]' || fail "after a Helm upgrade /api/scope lost the choice: $(scope_json)"
-log "a Helm upgrade kept the dashboard choice"
+[ "$(budget_data)" = "$INITIAL_BUDGET" ] || fail "leader changes or upgrade lost policy reservations"
+log "a Helm upgrade kept the dashboard choice and policy reservations"
 curl -s -H 'Authorization: Bearer e2e-token' "http://127.0.0.1:18100/api/events?limit=500&type=audit" | grep -q 'set_fix_scope' \
 	|| fail "the scope change is not in the audit log"
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer e2e-token' -X DELETE "$SCOPE_URL")
@@ -309,19 +312,20 @@ helm upgrade auto-agent "$CHART" --kube-context "$CTX" -n "$NS_AGENT" --reuse-va
 k -n "$NS_AGENT" rollout restart deployment/auto-agent-controller >/dev/null
 k -n "$NS_AGENT" rollout status deployment/auto-agent-controller --timeout 120s >/dev/null
 k -n "$NS_AGENT" patch configmap auto-agent-config --type merge -p '{"data":{"AUTO_MODE":"fix"}}' >/dev/null
-k -n "$NS_TEST" create cronjob approve-demo --image=busybox:1.36 --schedule='0 0 1 1 *' -- sh -c 'echo ran' >/dev/null
-CJ_UID=$(k -n "$NS_TEST" get cronjob approve-demo -o jsonpath='{.metadata.uid}')
+for cron in approve-demo approve-stale; do
+k -n "$NS_TEST" create cronjob "$cron" --image=busybox:1.36 --schedule='0 0 1 1 *' -- sh -c 'echo ran' >/dev/null
+CJ_UID=$(k -n "$NS_TEST" get cronjob "$cron" -o jsonpath='{.metadata.uid}')
 NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 k apply -f - >/dev/null <<YAML
 apiVersion: v1
 kind: Event
 metadata:
-  name: approve-demo.missed
+  name: ${cron}.missed
   namespace: $NS_TEST
 involvedObject:
   apiVersion: batch/v1
   kind: CronJob
-  name: approve-demo
+  name: $cron
   namespace: $NS_TEST
   uid: $CJ_UID
 reason: MissSchedule
@@ -333,6 +337,7 @@ count: 1
 source:
   component: cronjob-controller
 YAML
+done
 leader() { k -n "$NS_AGENT" get lease auto-agent-leader -o jsonpath='{.spec.holderIdentity}'; }
 # After the restart the lease can still name a pod that is shutting down;
 # wait for a holder that is a Ready pod.
@@ -352,22 +357,29 @@ LEADER=$(ready_leader) || fail "no Ready lease holder after the controller resta
 k -n "$NS_AGENT" port-forward "pod/$LEADER" 18120:8080 >/dev/null 2>&1 &
 PF=$!
 sleep 3
-APPROVAL_ID=""
-deadline=$(( $(date +%s) + 120 ))
-while [ "$(date +%s)" -lt "$deadline" ]; do
-	APPROVAL_ID=$(curl -s -H 'Authorization: Bearer e2e-token' http://127.0.0.1:18120/api/approvals \
-		| python3 -c '
+pending_id() {
+ curl -s -H 'Authorization: Bearer e2e-token' http://127.0.0.1:18120/api/approvals \
+  | python3 -c '
 import json, sys
 try:
     items = json.load(sys.stdin)
 except ValueError:
-    items = []  # not answering yet: poll again
-print(next((a["id"] for a in items if a["workload"] == "cronjob/approve-demo" and a["state"] == "pending"), ""))')
-	[ -n "$APPROVAL_ID" ] && break
-	sleep 5
+    items = []
+print(next((a["id"] for a in items if a["workload"] == "cronjob/"+sys.argv[1] and a["state"] == "pending"), ""))' "$1"
+}
+APPROVAL_ID=""
+STALE_ID=""
+deadline=$(( $(date +%s) + 120 ))
+while [ "$(date +%s)" -lt "$deadline" ]; do
+ APPROVAL_ID=$(pending_id approve-demo)
+ STALE_ID=$(pending_id approve-stale)
+ if [ -n "$APPROVAL_ID" ] && [ -n "$STALE_ID" ]; then break; fi
+ sleep 5
 done
 kill "$PF" 2>/dev/null || true
-[ -n "$APPROVAL_ID" ] || fail "no pending approval for cronjob/approve-demo within 120s"
+if [ -z "$APPROVAL_ID" ] || [ -z "$STALE_ID" ]; then fail "missing CronJob approval within 120s"; fi
+k -n "$NS_TEST" delete cronjob approve-stale --wait >/dev/null
+k -n "$NS_TEST" create cronjob approve-stale --image=busybox:1.36 --schedule='0 0 1 1 *' -- sh -c 'echo replacement' >/dev/null
 STORED=$(k -n "$NS_AGENT" get configmap auto-agent-approvals -o jsonpath='{.data.queue\.json}')
 echo "$STORED" | grep -q "\"id\":\"$APPROVAL_ID\"" || fail "approval $APPROVAL_ID is not in the auto-agent-approvals ConfigMap: $STORED"
 log "approval $APPROVAL_ID queued by $LEADER and stored in the ConfigMap"
@@ -406,6 +418,11 @@ FIRST=$(jobs_made)
 REPLAY=$(slack_press)
 sleep 3
 SECOND=$(jobs_made)
+STALE_RESPONSE=$(APPROVAL_ID="$STALE_ID" slack_press)
+echo "$STALE_RESPONSE" | grep -q "approval target changed" || fail "replacement was not refused: $STALE_RESPONSE"
+JOBS=$(k -n "$NS_TEST" get jobs -o name)
+case "$JOBS" in *job.batch/approve-stale-manual-*) fail "stale approval created a job" ;; esac
+log "new leader refused the replaced CronJob (ISS-115)"
 kill "$PF" 2>/dev/null || true
 k -n "$NS_AGENT" patch configmap auto-agent-config --type merge -p '{"data":{"AUTO_MODE":"dry-run"}}' >/dev/null
 log "approve -> $PRESS"
@@ -416,7 +433,7 @@ k -n "$NS_TEST" get jobs | grep -E 'NAME|approve-demo' || true
 STORED=$(k -n "$NS_AGENT" get configmap auto-agent-approvals -o jsonpath='{.data.queue\.json}')
 echo "$STORED" | python3 -c "import json,sys; r=[a for a in json.load(sys.stdin) if a['id']=='$APPROVAL_ID'][0]; sys.exit(0 if (r['state'],r.get('by'),r.get('result'))==('approved','slack:$APPROVER_ID','applied') else 1)" \
 	|| fail "stored approval is not approved and applied: $STORED"
-k -n "$NS_TEST" delete cronjob approve-demo >/dev/null   # its Jobs go with it (owner references)
+k -n "$NS_TEST" delete cronjob approve-demo approve-stale >/dev/null   # its Jobs go with it (owner references)
 log "approved on the new leader: one job made, the replay refused, the ConfigMap records who approved"
 AGENT_POD="$NEW_LEADER"
 
