@@ -1,0 +1,59 @@
+name: Sustained watcher validation
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/remediation-verification']
+    paths: ['scripts/scale.py', '.github/workflows/scale.yaml']
+permissions:
+  contents: read
+jobs:
+  scale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.14.0
+      - name: Configure isolated cluster
+        run: |
+          cat > "$RUNNER_TEMP/scale.yaml" <<'CONFIG'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          nodes:
+          - role: control-plane
+          - role: worker
+          CONFIG
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: agent-scale
+          config: ${{ runner.temp }}/scale.yaml
+      - name: Install dry-run agents
+        run: |
+          docker build -t auto-agent:scale .
+          docker image inspect auto-agent:scale --format '{{.Id}}'
+          kind load docker-image auto-agent:scale --name agent-scale
+          kubectl get nodes -o wide
+          kubectl label nodes --all scale-host=yes
+          helm install auto-agent charts/auto-agent -n auto-agent --create-namespace \
+            --set image.repository=auto-agent --set image.tag=scale --set image.pullPolicy=Never \
+            --set agent.mode=dry-run --wait --timeout 5m
+          # Route each real watcher to its own synthetic pod partition.
+          kubectl -n auto-agent get ds auto-agent -o json | python3 scripts/scale.py patch > "$RUNNER_TEMP/patch.json"
+          kubectl -n auto-agent patch ds auto-agent --type=json --patch-file "$RUNNER_TEMP/patch.json"
+          kubectl -n auto-agent rollout status ds/auto-agent --timeout=180s
+      - name: Measure status throughput, findings and recovery
+        run: |
+          kubectl proxy --port=18085 &
+          proxy=$!
+          trap 'kill "$proxy"' EXIT
+          for i in {1..30}; do
+            curl -fsS http://127.0.0.1:18085/version && break
+            sleep 1
+          done
+          python3 -u scripts/scale.py | tee scale.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scale-${{ github.sha }}
+          path: scale.log

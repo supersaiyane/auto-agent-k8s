@@ -66,6 +66,14 @@ do not verify these uncommitted changes.
 
 ### Scale validation
 
+[Scale workflow](../.github/workflows/scale.yaml) uses a disposable kind
+control plane and worker. Each real watcher follows a synthetic node with
+API pod records. The [driver](../scripts/scale.py) injects status updates,
+checks pod UIDs and specs, samples working sets and queue counters, and
+times crash detection from injection to the node log. It deletes a leader
+and a node agent separately. These are test targets. The run does not
+measure application container density or prove production capacity.
+
 Measured with `go test -race -count=5 -v ./internal/kube -run '^TestWatcherBurst$'`.
 Each local burst revisited 1000 synthetic healthy pod keys with 20
 workers and a pod admission threshold of 200 queued keys. Measured p95
