@@ -66,6 +66,10 @@ do not verify these uncommitted changes.
 
 ### Scale validation
 
+Discard the [first scale result](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49596810484).
+The pod metrics proxy timed out and tee masked the error. The repeat
+uses port forwarding, pipeline failure propagation and a completion check.
+
 [Scale workflow](../.github/workflows/scale.yaml) uses a disposable kind
 control plane and worker. Each real watcher follows a synthetic node with
 API pod records. The [driver](../scripts/scale.py) injects status updates,

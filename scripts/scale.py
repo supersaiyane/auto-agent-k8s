@@ -3,7 +3,9 @@ import concurrent.futures
 import json
 import math
 import re
+import subprocess
 import sys
+from datetime import datetime
 import time
 import urllib.request
 
@@ -47,6 +49,33 @@ def agents():
             and any(c["name"] == "agent" and c["ready"] for c in p["status"].get("containerStatuses", []))}
 
 
+def watcher_metrics(name):
+    # Use the kubelet port-forward path, independent of pod ingress policy.
+    with subprocess.Popen(["kubectl", "-n", "auto-agent", "port-forward", "pod/" + name,
+                           "--address=127.0.0.1", ":8080"], stdout=subprocess.PIPE, text=True) as proc:
+        try:
+            line = proc.stdout.readline()
+            port = re.search(r"127[.]0[.]0[.]1:(\d+)", line)
+            if not port:
+                raise RuntimeError(f"port-forward failed for {name}: {line}")
+            with urllib.request.urlopen(f"http://127.0.0.1:{port[1]}/metrics", timeout=5) as r:
+                values = [x for x in r.read().decode().splitlines() if x.startswith("auto_agent_watcher_")]
+            if len(values) < 2:
+                raise RuntimeError(f"missing watcher counters for {name}")
+            print(name, values)
+        finally:
+            proc.terminate()
+
+
+def api_counts():
+    samples = [line for line in api("/metrics", raw=True).splitlines()
+               if line.startswith("apiserver_request_total{")]
+    if not samples:
+        raise RuntimeError("API request counters missing")
+    return [sum(float(line.split()[-1]) for line in samples if field in line)
+            for field in ("", 'code="429"')]
+
+
 def measure():
     leader = api(LEASE)["spec"]["holderIdentity"]
     ready = agents()
@@ -58,7 +87,7 @@ def measure():
     found = {}
     sent = {}
     restart = {}
-    delays = []
+    before = api_counts()
     start = time.monotonic()
     for tick in range(18000):
         time.sleep(max(0, start + tick / 10 - time.monotonic()))
@@ -91,7 +120,6 @@ def measure():
             if pod["metadata"]["labels"]["app"] == "auto-agent":
                 logs = api(f"{AGENT}/{n}/log?container=agent&timestamps=true&sinceSeconds=90", raw=True)
                 for stamp, key in re.findall(r"(?m)^(\S+) .*CrashLoopBackOff detected on scale-test/(load-\d+) ", logs):
-                    from datetime import datetime
                     found.setdefault(key, datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
         if tick % 600 == 0 and not restart:
             for host in hosts:
@@ -102,11 +130,13 @@ def measure():
                             if c["name"] == "agent":
                                 key = pod["podRef"]["name"]
                                 peak[key] = max(peak.get(key, 0), c["memory"]["workingSetBytes"])
-            for n in ready:
-                metrics = api(f"{AGENT}/{n}:8080/proxy/metrics", raw=True)
-                print(n, [x for x in metrics.splitlines() if x.startswith("auto_agent_watcher_")])
+            for n, pod in ready.items():
+                if pod["metadata"]["labels"]["app"] == "auto-agent":
+                    watcher_metrics(n)
             print("updates", tick+1, "findings", len(found), "peak bytes", peak)
     elapsed = time.monotonic() - start
+    after = api_counts()
+    print("cluster requests/s", (after[0]-before[0])/elapsed, "HTTP 429", after[1]-before[1])
     final = {p["metadata"]["name"]: (p["metadata"]["uid"], p["spec"]) for p in api(PODS)["items"]}
     if final != original or restart or sent.keys() != found.keys() or not peak:
         raise RuntimeError(f"changed workload, incomplete recovery or metrics, missing {sent.keys()-found.keys()}")
@@ -132,3 +162,4 @@ if __name__ == "__main__":
         original = dict(pool.map(create, range(1000)))
     time.sleep(15)
     measure()
+    print("PASS scale validation")

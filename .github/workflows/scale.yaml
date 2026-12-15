@@ -44,6 +44,7 @@ jobs:
           kubectl -n auto-agent rollout status ds/auto-agent --timeout=180s
       - name: Measure status throughput, findings and recovery
         run: |
+          set -euo pipefail
           kubectl proxy --port=18085 &
           proxy=$!
           trap 'kill "$proxy"' EXIT
@@ -51,7 +52,8 @@ jobs:
             curl -fsS http://127.0.0.1:18085/version && break
             sleep 1
           done
-          python3 -u scripts/scale.py | tee scale.log
+          python3 -u scripts/scale.py 2>&1 | tee scale.log
+          grep -q "^PASS scale validation$" scale.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
