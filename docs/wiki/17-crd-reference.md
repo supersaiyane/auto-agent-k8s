@@ -12,6 +12,14 @@ metadata:
   namespace: <namespace>
 ```
 
+## Policy selection
+
+The gate waits for the initial policy list. When workload labels match
+several policies, `safety.requireApproval=true` sorts first. Within each
+group, names sort in ascending order. The first matching policy wins.
+Rules from different policies are not combined. Avoid overlapping selectors
+when several limits must apply together.
+
 ## Spec Fields
 
 ### targetSelector
@@ -52,7 +60,7 @@ Matches pods/deployments with these labels. Use `matchLabels` for exact match. O
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `cooldown` | string | global | Override cooldown between actions |
-| `maxActionsPerHour` | int | global | Per-workload rate limit |
+| `maxActionsPerHour` | int | unset | Local budget for the matched policy in each agent process. Counters reset on restart. See [limits](05-safety.md#what-the-limits-cover). |
 | `requireApproval` | bool | false | Block automated fixes, alert only |
 
 ### anomalies

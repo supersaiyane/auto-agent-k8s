@@ -1,8 +1,9 @@
 # Project map: auto-agent-k8s
 
-Last checked against the code: 2026-10-13, after v1.0.0 (tag on 76ad62d): LICENSE (MIT) added at the root, README badges; no module added or moved. Earlier, 2026-10-12, on branch docs-release (v1.0.0 preparation): docs, README, changelog script and the CI Trivy pin only; no module added or moved. Earlier, with PR #21 open: internal/kube ownerName now names a pod's Deployment (ISS-108); no module added or moved. Earlier, after PR #19 merged (518bfe4), with PR #20 (docs) open; no module changed since. Before that, with PR #18 open and branch housekeeping-budget in progress: deployment/deploy.sh restarts the agent after loading a local image (ISS-107); internal/kube gains a housekeeping budget (Deps.HousekeepingLimiter, mutation.Housekeeping, ISS-025); internal/httpapi reads node pods per watched namespace (watchedPodsByNode, ISS-099); no module added or moved. Earlier, with PR #17 open (PLAN-004 complete). Since PR #15: cmd/auto-agent/main.go now holds realMain (testable main); IsDryRun removed from internal/kube; scripts/coverage-check.sh enforces a 90 percent floor per package; no module added or moved. Earlier, with PR #15 open (PLAN-004 phase 5). Since PR #12: dead code removed from internal/kube (checkBreaker, podAge, CorrelateIncident, CostEstimate, GetThreshold, RecordRestarts, FixTracker.Stats), internal/slack (BuildIncidentBlocks) and internal/httpapi (SetCallbacks, parseNsWorkload); no module added or moved. Earlier, after PR #11 merged (b8d79c5) and with PR #12 open: internal/kube approval_store.go added (durable approval queue, ADR-003), runbook.go removed (dead code, ISS-092), retention.go rewritten with tests (ISS-093). Earlier: 2026-10-11, after PR #8 merged (a7cfc8c): PLAN-002 complete. Since PR #4: internal/kube approvals.go, approval_fixes.go, policycheck.go, reload_rollouts.go; internal/tracing; internal/webhook mirror.go and the TLS certReloader; internal/logging json.go; internal/httpapi approvals.go; scripts/mutation.sh. No module added since. 2026-10-11: the terminal command list lives in the Settings tab (`internal/httpapi/ui/app.js` `terminalCommands`); the UI is served with Cache-Control no-cache (`internal/httpapi/http.go` `noCache`).
+Updated 2026-12-15 for the remediation changes on `master`.
+See [project status](tasks/STATUS.md) for release history and open work.
 
-Autonomous Kubernetes remediation agent (Go, client-go), deployed as a DaemonSet.
+The Helm chart deploys a node DaemonSet and a controller Deployment.
 
 | Path | Responsibility |
 |------|----------------|
@@ -13,13 +14,13 @@ Autonomous Kubernetes remediation agent (Go, client-go), deployed as a DaemonSet
 | internal/config/ | The only place environment variables are read: `Load(getenv)` returns `Config` (81 variables, measured); `Names()` lists them for the docs test; `KlogVerbosity` maps LOG_LEVEL |
 | internal/policy/ | Mode (observe/suggest/dry-run/fix), watch scope and fix scope (scope.go, ADR-002), thresholds; HotReloader (ConfigMap reload, immutable snapshots), Static source for tests |
 | internal/ratelimit/ | Action rate limiter |
-| internal/leader/ | Lease-based leader election (kube-system) |
+| internal/leader/ | Lease election in the configured namespace. `Elector.Term()` supplies the current scheduled-check context. |
 | internal/httpapi/ | Dashboard UI + /api/* (incl. kubectl terminal), /metrics, /healthz; `approvals.go` serves /api/approvals and the Slack Approve and Reject buttons (phase 15), `ingest.go` takes node agents' events, `proxy.go` sends a standby controller's API and ingest requests to the leader (ADR-001); `scope.go` serves `/api/scope` for the Settings tab (ADR-002); `terminal*.go` is the read-only terminal, one command table (PLAN-003); `ui/` is index.html, app.css and app.js (no inline code; strict CSP in `securityHeaders`), tested in headless Chrome by `ui_browser_test.go` (build tag `browser`) and `scripts/ui-test.mjs` |
 | internal/redact/ | Masks secrets and personal data; called inside every outbound client (llm, slack, alertmanager, tickets, PR text). outbound_test.go proves no client leaks |
 | internal/slack/, alertmanager/, integrations/, escalation/ | Notifications, alert ingest, Jira/GitHub issues & PRs, escalation chain (redacted per channel, ISS-042); constructors take an `*http.Client` |
 | internal/events/ | Event log (`Recorder`, controller), `Forwarder` (node agents to the controller ingest), `Tee` and replica forwarder (leader copies its log to the standby, ISS-059); all `Sink` (ADR-001) |
 | internal/httpx/ | `Client(hc, timeout)`: the injected HTTP client rule; `httpxtest/` is the shared `httptest` server that records requests |
-| internal/crd/, webhook/ | AutoRemediationPolicy CRD, admission webhook |
+| internal/crd/, webhook/ | AutoRemediationPolicy informer and `Store.Ready()`, deterministic selection, admission webhook |
 | internal/obs/ | Prometheus metrics; CountAPIError (forbidden reads become a metric and one warning) |
 | internal/storage/, logging/, metrics/, events/ | Log sinks (S3/EFS), logging, observability |
 | charts/ | Helm chart, the deployment of record (ADR-001): controller.yaml (Deployment, 2 replicas, AGENT_ROLE=controller), daemonset.yaml (node agents, AGENT_ROLE=node), one ServiceAccount and ClusterRole per role, roles.yaml (write Roles per role per allowlisted namespace, lease Role for the controller), Service and webhook select controllers, NetworkPolicy per role, generated INTERNAL_TOKEN; RBAC checked per role by `TestRBAC_EachRoleMatchesItsCode` |
@@ -33,4 +34,4 @@ Autonomous Kubernetes remediation agent (Go, client-go), deployed as a DaemonSet
 | docs/wiki/ | Wiki docs (23-feature-status.md) |
 | scripts/ | check-writing.sh (dash ratchet), coverage-check.sh (floor and strict set), e2e-kind.sh (Helm install on kind: dry-run, API, node findings on every controller, RBAC), e2e-raw.sh (deploy.sh and teardown.sh on kind), ui-test.mjs (dashboard in headless Chrome over the DevTools protocol) |
 | Makefile | build, test, tools (pinned), lint, vuln, check-writing, helm-lint, verify, verify-full, e2e |
-| .github/workflows/ci.yaml | CI: build, test, lint, helm lint, docker push |
+| .github/workflows/ci.yaml | Verification, kind and mutation checks. Eligible pushes scan, generate an SBOM, publish the scanned image and sign its digest. |

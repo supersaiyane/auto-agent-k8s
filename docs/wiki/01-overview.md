@@ -1,80 +1,33 @@
-# Auto-Agent for Kubernetes: Overview
+# Auto-agent for Kubernetes
 
-## What is Auto-Agent?
+The agent detects problems with pods, deployments, nodes, storage and
+networking. It records evidence and can notify an operator. The default
+mode is `dry-run`, so you can see proposed repairs before enabling them.
 
-Auto-Agent is an autonomous Kubernetes remediation system that runs as a DaemonSet on every node in your cluster. It continuously monitors pods, nodes, deployments, storage, networking, and security: detecting 74 distinct failure conditions and automatically fixing them.
+## What happens during an incident
 
-Think of it as an **always-on SRE** that watches your cluster 24/7, catches problems before they page you, and fixes what it can while escalating what it can't.
+| Signal | What the agent can do |
+| --- | --- |
+| Pod keeps crashing | Record logs and events, suggest a restart and track recovery for supported workloads |
+| Container runs out of memory | With GitOps configured, propose a memory change for review |
+| Deployment stops progressing | Propose or perform a rollback when the gate permits it |
+| Node reports disk or memory pressure | Report pressure. Node cordoning and pod eviction require separate opt-in |
 
-## Problem It Solves
+## Where the work runs
 
-| Without Auto-Agent | With Auto-Agent |
-|---|---|
-| Pod crashes at 3am → PagerDuty fires → engineer wakes up → investigates → deletes pod → goes back to sleep | Pod crashes at 3am → agent detects in 30s → deletes pod → controller recreates → verifies healthy → logs it → you read the report in the morning |
-| OOM kills happen silently → app degrades → users complain | OOM detected → memory limit logged → GitOps PR opened to bump limits → ticket created → Slack alert with LLM diagnosis |
-| Node runs out of disk → pods evicted → cascade failure | Disk pressure detected → node cordoned → non-critical pods evicted gracefully → uncordoned when pressure resolves |
-| Someone deploys bad image → stuck rollout → manual rollback | ProgressDeadlineExceeded detected → auto-rollback to previous revision → Slack notification |
+A DaemonSet watches local pods and nodes. A controller Deployment serves
+the dashboard and API. One elected controller runs scheduled cluster
+checks. On lease loss, scheduled checks receive cancellation.
 
-## Architecture
+[Architecture](10-architecture.md) explains the roles.
+[Safety](05-safety.md) explains scope, policy selection and approvals.
+[Feature status](23-feature-status.md) lists optional integrations.
 
-```
-                    ┌─────────────────────────┐
-                    │    Dashboard UI :8080    │
-                    │  Events │ Charts │ Cost  │
-                    │  Report │ Terminal │ ... │
-                    └────────────┬────────────┘
-                                 │
-┌────────────────────────────────┴────────────────────────────────┐
-│                     auto-agent DaemonSet                        │
-│                                                                 │
-│  Per-Node (all pods):              Leader-Only (one pod):       │
-│  ├─ Pod watcher (local node)       ├─ Auto-scaler (30s)        │
-│  ├─ Node pressure handler          ├─ Anomaly checker (CRD)    │
-│  └─ Log retention cleanup          ├─ Failed job scanner       │
-│                                    ├─ Stuck rollout detector   │
-│  Shared:                           ├─ PVC/DNS/cert checker     │
-│  ├─ Rate limiter + deduplicator    ├─ Resource quota monitor   │
-│  ├─ Circuit breaker                ├─ Fix verification         │
-│  ├─ Blast radius tracker           ├─ Baseline collection      │
-│  ├─ CRD policy controller         └─ Self-monitoring           │
-│  ├─ Config hot-reload                                          │
-│  └─ Event persistence                                          │
-└─────────────────────────────────────────────────────────────────┘
-        │          │          │          │          │
-   ┌────┴──┐ ┌────┴──┐ ┌────┴──┐ ┌────┴──┐ ┌────┴──┐
-   │ Slack │ │  LLM  │ │S3/EFS │ │GitHub │ │Alert- │
-   │       │ │Diagnos│ │ Logs  │ │/GitLab│ │manager│
-   └───────┘ └───────┘ └───────┘ │/Jira  │ │/PD/OG │
-                                 └───────┘ └───────┘
-```
+## Start here
 
-## Feature Summary
+- [Try a local kind cluster](../GUIDE.md#3-try-it-locally-in-10-minutes).
+- [Check chart and image compatibility](../GUIDE.md#45-upgrade-and-uninstall) before upgrading.
+- [Review open work](../../tasks/STATUS.md#remaining-work) before enabling unattended repairs.
 
-| Category | Count | Capabilities |
-|----------|-------|-------------|
-| **Detection** | see [Detection](04-detection.md) | Every K8s issue across pod, node, workload, storage, network, security, config |
-| **Actions** | 7 | Pod delete, node cordon/uncordon, rollback, eviction cleanup, job cleanup, scaling |
-| **Safety** | 8 layers | Dry-run, rate limiter, dedup, circuit breaker, blast radius, quiet hours, CRD approval, HPA awareness |
-| **Integrations** | 9 | Slack, LLM, GitHub/GitLab PRs, GitHub Issues/Jira, Alertmanager, PagerDuty, OpsGenie, Email |
-| **Intelligence** | 3 | Learning mode, cost estimation, compliance reporting |
-| **Dashboard** | 16 tabs (counted 2026-10-08) | Events, Audit, Dry run, Fixes, Compliance, Deploys, Baselines, K8s events, Charts, Report, Cluster, Nodes, Cost, Resources, Terminal, Settings |
-| **APIs** | 17 | Full REST API for all data |
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Language | Go 1.22 |
-| K8s Client | client-go v0.30 |
-| Container | Alpine 3.19 |
-| Charts | Helm 3 |
-| Metrics | Prometheus client_golang |
-| Storage | AWS SDK v2 (S3) / filesystem |
-| CI/CD | GitHub Actions |
-
-## Project Stats
-
-- **65 Go files** | **10,800+ lines** | **18 packages**
-- Detectors and remediation actions: [Detection](04-detection.md), [Safety](05-safety.md)
-- **17 REST API endpoints** | **10 dashboard tabs**
-- **8 safety layers** | **9 integrations**
+The [Go module](../../go.mod), [Dockerfile](../../Dockerfile) and
+[Helm chart](../../charts/auto-agent/) define the build and deployment versions.

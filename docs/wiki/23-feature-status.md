@@ -1,8 +1,10 @@
 # Feature Status: What's Running vs What Needs Configuration
 
-This page documents the honest status of every feature: what's actually working out of the box vs what needs credentials/URLs to activate.
+These entries describe the source on `master`. Check the
+[chart and image revision](../GUIDE.md#45-upgrade-and-uninstall) and
+[remaining safety issues](../../tasks/ISSUES.md) before enabling fixes.
 
-## Actually Working (no config needed)
+## Capabilities and prerequisites
 
 | Feature | Proof | Notes |
 |---------|-------|-------|
@@ -10,12 +12,12 @@ This page documents the honest status of every feature: what's actually working 
 | **Pod deletion (fix mode)** | `tryFixAction: SUCCESS` in agent logs | Deletes crashing pods, controller recreates them |
 | **Fix verification** | A fix counts only when the Deployment has fully rolled out (spec observed, every replica updated and ready) and stays healthy for a minute; a failed read is counted (ISS-038). Code: `internal/kube/fixtracker.go`. Tests: `TestAudit_VerifyFixes`, `TestDeploymentRecovered`, `TestVerifyFixes_FlappingAndReadErrors` | Not fixed after 15 minutes |
 | **Dashboard UI (16 tabs, counted 2026-10-08)** | `internal/httpapi/ui/`; `make ui-test` opens every tab | Events, Audit, Dry run, Fixes, Compliance, Deploys, Baselines, K8s events, Charts, Report, Cluster, Nodes, Cost, Resources, Terminal, Settings |
-| **Event persistence** | 258+ events on disk | Survives pod restarts via `events.jsonl` on hostPath volume |
+| **Event persistence** | `internal/events/recorder.go` | History depends on volume retention and controller replication |
 | **Dedup / rate limiter / circuit breaker** | Dedup skipped events visible in logs | Fix scope, dry-run, rate limiter, dedup, circuit breaker, blast radius, quiet hours, CRD approval |
 | **Node pressure remediation** | `internal/kube/nodes.go` | Opt in with `agent.nodeRemediation`. A failed cordon stops eviction. |
 | **Node-local pod informer** | Filtered by `NODE_NAME` env var | Each pod watches only its own node's pods |
-| **Leader election** | One pod acquires lease, runs periodic scans | Lease `auto-agent-leader` in the agent's namespace |
-| **Config hot-reload** | ConfigMap changes picked up every 30s | No pod restart needed for config changes |
+| **Leader election** | Elected controller runs scheduled checks with a lease context | Lease `auto-agent-leader` in the agent's namespace |
+| **Config hot-reload** | ConfigMap changes picked up every 30s | Mode supports live reload. Node remediation requires a Helm rollout |
 | **Cost estimation** | Working with built-in instance prices | 40+ AWS/GCP/Azure instance types hardcoded |
 | **Resource efficiency** | Pod overuse/underuse/no-limits analysis | Based on requests vs limits comparison |
 | **kubectl terminal** (PLAN-003) | `internal/httpapi/terminal*.go`, one command table; `terminal_test.go`, `make ui-test` | Read-only: get (20 kinds), describe, logs, events, rollout status and history, auth can-i, agent scope/why/gate/status; writes, exec and secrets refused with the reason; outputs redacted |
@@ -113,62 +115,17 @@ warn at startup when on; see [CONFIGURATION.md](../CONFIGURATION.md).
 
 ## Quick Activation Guide
 
-### Minimum viable production setup
-```yaml
-# auto-agent-secrets (kubectl patch secret ...):
-SLACK_WEBHOOK_URL: "https://hooks.slack.com/services/..."   # alerts
-```
-That's it: you get Slack alerts for every incident. Everything else is optional.
+### Supervised pilot
 
-### Recommended production setup
-```yaml
-# Config:
-AUTO_MODE: "fix"
-METRICS_PROVIDER: "prometheus"
-PROMETHEUS_URL: "http://prometheus:9090"
-ALERTMANAGER_URL: "http://alertmanager:9093"
-KUBECOST_URL: "http://kubecost-cost-analyzer.kubecost:9090"
-LLM_ENABLED: "true"
-LEARNING_ENABLED: "true"
+Use the [private Helm values example](../GUIDE.md#42-install-in-dry-run-always-start-here)
+with a verified image digest and a test namespace. Confirm the effective
+scope in Settings. Leave node actions disabled and review simulated
+repairs before testing a workload fix.
 
-# Secrets:
-SLACK_WEBHOOK_URL: "https://hooks.slack.com/..."
-LLM_API_URL: "https://api.openai.com/v1/chat/completions"
-LLM_API_KEY: "sk-..."
-PAGERDUTY_ROUTING_KEY: "R..."
-```
-
-### Full setup (everything activated)
-```yaml
-# Config:
-AUTO_MODE: "fix"
-METRICS_PROVIDER: "prometheus"
-PROMETHEUS_URL: "http://prometheus:9090"
-ALERTMANAGER_URL: "http://alertmanager:9093"
-KUBECOST_URL: "http://kubecost-cost-analyzer.kubecost:9090"
-LLM_ENABLED: "true"
-LEARNING_ENABLED: "true"
-TICKETS_ENABLED: "true"
-TICKETS_PROVIDER: "jira"
-
-# Secrets:
-SLACK_WEBHOOK_URL: "https://hooks.slack.com/..."
-LLM_API_URL: "https://api.openai.com/v1/chat/completions"
-LLM_API_KEY: "sk-..."
-GIT_TOKEN: "ghp_..."
-GITOPS_REPO: "yourorg/helm-env"
-GITHUB_TOKEN: "ghp_..."
-GITHUB_REPO: "yourorg/api-service"
-JIRA_TOKEN: "..."
-JIRA_BASE_URL: "https://yourorg.atlassian.net"
-JIRA_PROJECT_KEY: "OPS"
-JIRA_EMAIL: "bot@yourorg.com"
-PAGERDUTY_ROUTING_KEY: "R..."
-OPSGENIE_API_KEY: "..."
-SMTP_HOST: "smtp.gmail.com"
-SMTP_FROM: "auto-agent@yourorg.com"
-ESCALATION_EMAIL_TO: "oncall@yourorg.com"
-```
+Add [integrations](07-integrations.md) individually. Verify notification
+delivery and review outbound data before enabling an external LLM.
+Use the [configuration reference](../CONFIGURATION.md) for the keys and
+defaults. Keep credentials outside version control.
 
 ## How to Verify an Integration is Working
 
@@ -180,14 +137,14 @@ ESCALATION_EMAIL_TO: "oncall@yourorg.com"
 | Tickets | Search Jira/GitHub Issues for `[auto-agent]` in title |
 | LLM | Check Slack messages for `_LLM diagnosis_:` section |
 | Kubecost | Dashboard Cost tab shows `source: kubecost` instead of `default` |
-| Learning | `curl http://localhost:8080/api/baselines`: should show `learning: true` with baseline data |
+| Learning | `curl -H "Authorization: Bearer $DASHBOARD_TOKEN" http://localhost:8080/api/baselines`: should show `learning: true` with baseline data |
 | Prometheus | Agent logs should NOT show `metrics provider not implemented` |
 
 ## Added in PLAN-002 phase 15 (2026-10-08): approve to fix (R3)
 
 | Feature | Status | Code | Test |
 | --- | --- | --- | --- |
-| Approval queue: holds the exact change, expires after `approvals.ttl` (30m), applied once through the mutation gate with guardrails checked again; replays, expired and rejected items refused; the audit names the approver | Working; off until `approvals.groups` is set; fix mode and fix scope only; stored in the `auto-agent-approvals` ConfigMap, so it survives a restart and a leader change (ISS-078, ADR-003, 2026-10-12) | `internal/kube/approvals.go`, `approval_store.go` | `TestApprovals_ApproveAppliesOnceAndRecordsApprover`, `TestApprovals_ExpiredAndRejectedAreRefused`, `TestApprovals_GuardrailsCheckedAgainAtApproval`, `TestApprovals_SurviveARestart`, `TestApprovals_TwoControllersShareOneQueue`, `TestApprovals_WriteAheadNeverAppliesTwice`, `TestApprovals_FailedStoreWriteAppliesNothing`; kind e2e approves on a new leader after the old one is deleted |
+| Approval queue: holds the exact change, expires after `approvals.ttl` (30m), submitted at most once through the gate. Recheck the target before approval (ISS-115); replays, expired and rejected items refused; the audit names the approver | Working; off until `approvals.groups` is set; fix mode and fix scope only; stored in the `auto-agent-approvals` ConfigMap, so it survives a restart and a leader change (ISS-078, ADR-003, 2026-10-12) | `internal/kube/approvals.go`, `approval_store.go` | `TestApprovals_ApproveAppliesOnceAndRecordsApprover`, `TestApprovals_ExpiredAndRejectedAreRefused`, `TestApprovals_GuardrailsCheckedAgainAtApproval`, `TestApprovals_SurviveARestart`, `TestApprovals_TwoControllersShareOneQueue`, `TestApprovals_WriteAheadNeverAppliesTwice`, `TestApprovals_FailedStoreWriteAppliesNothing`; kind e2e approves on a new leader after the old one is deleted |
 | Slack Approve and Reject buttons on the signed callback, listed users only | Working; needs `slack.signingSecret` and a Slack app with interactivity | `internal/httpapi/approvals.go`, `slack_actions.go` | `TestSlackActions_ApproveAndRejectNeedAListedApprover` |
 | Dashboard Approvals tab and `/api/approvals` (list, reject; never approve) | Working | `internal/httpapi/approvals.go`, `ui/app.js` | `TestAPI_ApprovalsListFiltersAndRejects` |
 | R3 changes: HPA maxReplicas, CPU limit (Deployment, StatefulSet, DaemonSet), claim expansion, Deployment resume, stuck DaemonSet pod delete, CronJob run now | Working behind approval | `internal/kube/approval_fixes.go` | `TestApprovalFixes_Changes`, `TestTemplateOwnerAndCPUPatch` |
