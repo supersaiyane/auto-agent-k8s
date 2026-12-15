@@ -258,6 +258,7 @@ func TestStartWatchers_NodePressureOnThisNodeIsHandled(t *testing.T) {
 	h := newFindingHarness(t, node)
 	h.deps.Limiter = ratelimit.NewActionLimiter(100, 10*time.Minute)
 	h.deps.NodeName = "node-1"
+	h.deps.NodeRemediation = true
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	StartWatchers(ctx, h.deps)

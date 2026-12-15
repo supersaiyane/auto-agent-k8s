@@ -12,6 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	dynfake "k8s.io/client-go/dynamic/fake"
+	"k8s.io/client-go/tools/cache"
 )
 
 func policyObj(ns, name string, spec map[string]interface{}) *unstructured.Unstructured {
@@ -120,6 +121,7 @@ func TestController_SyncsAddAndDelete(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	StartController(ctx, dyn, store)
+	waitUntil(t, store.Ready)
 
 	res := dyn.Resource(gvr).Namespace("team-a")
 	if _, err := res.Create(ctx, policyObj("team-a", "p1", map[string]interface{}{}), metav1.CreateOptions{}); err != nil {
@@ -155,5 +157,20 @@ func TestStore_NilIsEmpty(t *testing.T) {
 	var s *Store
 	if len(s.List("ns")) != 0 || len(s.Match("ns", map[string]string{"a": "b"})) != 0 {
 		t.Fatal("a nil store has no policies")
+	}
+}
+
+func TestSyncPolicyPrecedence(t *testing.T) {
+	src := cache.NewStore(cache.MetaNamespaceKeyFunc)
+	for _, name := range []string{"z", "a", "b"} {
+		if err := src.Add(policyObj("demo", name, map[string]interface{}{"safety": map[string]interface{}{"requireApproval": name != "a"}})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dst := NewStore()
+	syncAll(dst, src)
+	got := dst.Match("demo", map[string]string{})
+	if len(got) != 3 || got[0].Name != "b" || got[1].Name != "z" || got[2].Name != "a" {
+		t.Fatalf("unexpected precedence: %v", got)
 	}
 }

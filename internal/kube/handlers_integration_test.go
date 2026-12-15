@@ -19,15 +19,16 @@ func newHandlerTestDeps(t *testing.T) (*Deps, *fake.Clientset) {
 	kc := fake.NewSimpleClientset()
 	sl := &mockSlackClient{}
 	return &Deps{
-		Client:   kc,
-		Metrics:  &mockMetrics{cpu: 0.5},
-		Policies: policy.Static(testPolicy()),
-		Slack:    sl,
-		LLM:      &mockLLMClient{},
-		Dedup:    ratelimit.NewDeduplicator(5 * time.Minute),
-		Limiter:  ratelimit.NewActionLimiter(100, 10*time.Minute),
-		Sink:     &mockSink{},
-		CRDStore: crd.NewStore(),
+		NodeRemediation: true,
+		Client:          kc,
+		Metrics:         &mockMetrics{cpu: 0.5},
+		Policies:        policy.Static(testPolicy()),
+		Slack:           sl,
+		LLM:             &mockLLMClient{},
+		Dedup:           ratelimit.NewDeduplicator(5 * time.Minute),
+		Limiter:         ratelimit.NewActionLimiter(100, 10*time.Minute),
+		Sink:            &mockSink{},
+		CRDStore:        crd.NewStore(),
 	}, kc
 }
 

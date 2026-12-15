@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/supersaiyane/auto-agent-k8s/internal/crd"
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -15,6 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	dynfake "k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
@@ -472,4 +474,27 @@ func TestMergePatch_PanicsOnUnencodable(t *testing.T) {
 		}
 	}()
 	mergePatch(map[string]any{"bad": make(chan int)})
+}
+
+func TestGate_WaitsForInitialPolicies(t *testing.T) {
+	deps, _ := newHandlerTestDeps(t)
+	openGuardrails(deps)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	dyn := dynfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
+		{Group: "autoagent.io", Version: "v1alpha1", Resource: "autoremediationpolicies"}: "AutoRemediationPolicyList",
+	})
+	dyn.PrependReactor("list", "*", func(k8stesting.Action) (bool, runtime.Object, error) {
+		<-ctx.Done()
+		return true, nil, ctx.Err()
+	})
+	crd.StartController(ctx, dyn, deps.CRDStore)
+	deps.Policy().Mode = policy.Fix
+	out, msg := applyMutation(context.Background(), deps, mutation{Namespace: "default", Apply: func() error { t.Fatal("applied before policy sync"); return nil }})
+	if out != gateBlocked || !strings.Contains(msg, "initial remediation policies") {
+		t.Fatalf("decision: %v %q", out, msg)
+	}
+	if policyChecks(deps, "default").Pass || !strings.Contains(SimulateAction(deps, "default", "app", "", nil, "reason", "scale", "scale"), "initial remediation policies") {
+		t.Fatal("preview should block too")
+	}
 }

@@ -3,6 +3,7 @@ package crd
 import (
 	"context"
 	"fmt"
+	"sort"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -23,11 +24,17 @@ func StartController(ctx context.Context, dyn dynamic.Interface, store *Store) {
 	f := dynamicinformer.NewFilteredDynamicSharedInformerFactory(dyn, 0, metav1.NamespaceAll, nil)
 	inf := f.ForResource(gvr).Informer()
 
-	inf.AddEventHandler(cache.ResourceEventHandlerFuncs{
+	registration, err := inf.AddEventHandler(cache.ResourceEventHandlerFuncs{
 		AddFunc:    func(obj interface{}) { syncAll(store, inf.GetStore()) },
 		UpdateFunc: func(_, _ interface{}) { syncAll(store, inf.GetStore()) },
 		DeleteFunc: func(obj interface{}) { syncAll(store, inf.GetStore()) },
 	})
+	if err != nil {
+		store.synced = func() bool { return false }
+		klog.Errorf("crd: failed to register policy handler: %v", err)
+		return
+	}
+	store.synced = registration.HasSynced
 	go inf.Run(ctx.Done())
 	klog.Infof("crd: controller started for %s", gvr.String())
 }
@@ -56,6 +63,13 @@ func syncAll(store *Store, s cache.Store) {
 		}
 	}
 	for ns, ps := range nsMap {
+		// Informer iteration order is unstable. Manual approval takes precedence.
+		sort.Slice(ps, func(i, j int) bool {
+			if ps[i].RequireApproval != ps[j].RequireApproval {
+				return ps[i].RequireApproval
+			}
+			return ps[i].Name < ps[j].Name
+		})
 		store.Update(ns, ps)
 	}
 	klog.V(3).Infof("crd: synced %d policies across %d namespaces", countPolicies(nsMap), len(nsMap))

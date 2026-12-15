@@ -71,9 +71,11 @@ rules:
 - apiGroups: [""]
   resources: ["pods"]
   verbs: ["delete"]
+{{- if $.Values.agent.nodeRemediation }}
 - apiGroups: [""]
   resources: ["pods/eviction"]
   verbs: ["create"]
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -159,9 +161,11 @@ rules:
 - apiGroups: [""]
   resources: ["pods"]
   verbs: ["delete"]
+{{- if $.Values.agent.nodeRemediation }}
 - apiGroups: [""]
   resources: ["pods/eviction"]
   verbs: ["create"]
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

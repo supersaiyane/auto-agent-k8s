@@ -43,7 +43,8 @@ type Deps struct {
 	Rollouts bool
 	// NodeName is the node this agent pod runs on (downward API NODE_NAME).
 	// Node actions are taken only for this node; empty means none (ISS-004).
-	NodeName string
+	NodeName        string
+	NodeRemediation bool
 	// ScalingGates are optional PromQL gates for scale-up (PLAN-002 8.3).
 	ScalingGates config.ScalingGates
 	// TLSCertCheck turns on the certificate expiry check (rbac.readTLSSecrets).

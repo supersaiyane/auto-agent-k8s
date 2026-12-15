@@ -78,8 +78,10 @@ var libraryPerms = []perm{
 // optionalPerms are used by code that tolerates their absence and are granted
 // only when a chart value enables them.
 var optionalPerms = map[perm]string{
-	{"", "secrets", "list"}:  "rbac.readTLSSecrets (certificate expiry check) or reload.secrets",
-	{"", "secrets", "watch"}: "reload.secrets (config reload on Secret changes)",
+	{"", "nodes", "patch"}:          "agent.nodeRemediation",
+	{"", "pods/eviction", "create"}: "agent.nodeRemediation",
+	{"", "secrets", "list"}:         "rbac.readTLSSecrets (certificate expiry check) or reload.secrets",
+	{"", "secrets", "watch"}:        "reload.secrets (config reload on Secret changes)",
 }
 
 // workloadWrites must be granted only by namespaced Roles in allowlisted

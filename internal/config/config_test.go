@@ -14,6 +14,7 @@ func TestLoad_Defaults(t *testing.T) {
 		got, want any
 	}{
 		{"mode", string(c.Policy.Mode), "dry-run"},
+		{"node remediation", c.NodeRemediation, false},
 		{"blast radius", c.BlastRadiusMaxNamespaces, 5},
 		{"housekeeping budget", c.HousekeepingMaxPer10m, 10},
 		{"breaker", c.CircuitBreakerThreshold, 5},

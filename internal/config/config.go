@@ -34,9 +34,10 @@ type Config struct {
 	Policy *policy.Policy
 
 	// Identity, from the downward API.
-	NodeName     string
-	PodName      string
-	PodNamespace string
+	NodeName        string
+	NodeRemediation bool
+	PodName         string
+	PodNamespace    string
 
 	// Config reload (PLAN-002 Part A).
 	Reload Reload
@@ -201,9 +202,10 @@ func Load(get Getenv) Config {
 	return Config{
 		Policy: policy.Load(policy.Getenv(get)),
 
-		NodeName:     r.str("NODE_NAME", ""),
-		PodName:      r.str("POD_NAME", ""),
-		PodNamespace: r.str("POD_NAMESPACE", ""),
+		NodeRemediation: r.boolean("NODE_REMEDIATION", false),
+		NodeName:        r.str("NODE_NAME", ""),
+		PodName:         r.str("POD_NAME", ""),
+		PodNamespace:    r.str("POD_NAMESPACE", ""),
 
 		Reload: Reload{
 			Enabled:  r.boolean("RELOAD_ENABLED", true),
