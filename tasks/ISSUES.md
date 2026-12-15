@@ -121,3 +121,4 @@ are confirmed as the first step of each fix. Status is OPEN unless stated.
 | ISS-113 | High (OPEN) | Policy budget check and recording are separate and process-local. Reserve capacity across agents and test restart recovery. | `internal/kube/policycheck.go` | Distributed limits |
 | ISS-114 | High (FIXED 2026-12-15) | Check groups could outlive a lease. Use the leadership context for scheduled checks, reject cancelled actions and rejoin elections. | `cmd/auto-agent/run.go` | Failover |
 | ISS-115 | High (OPEN) | Stored approvals lack resource identity and fresh workload labels. Recheck preconditions and selectors before applying. | `internal/kube/approval_fixes.go` | Approval safety |
+| ISS-116 | High (2026-12-15) | CI reported standard library and x/net findings. Upgrade the builder and Go toolchain to 1.26.12 and x/net to v0.64.0. | `go.mod`, `Dockerfile` | Release safety |

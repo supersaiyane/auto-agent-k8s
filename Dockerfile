@@ -1,6 +1,5 @@
-# Build stage. go1.26.6 carries the standard library fixes govulncheck
-# reported for go1.26.1 (ISS-016). Pinned by digest (ISS-010).
-FROM golang:1.26.9@sha256:d7722066f0b60ceccb6c0643cbed1f5f9e15506ac237146c95333504d7805d89 AS build
+# Keep the builder in sync with the go.mod toolchain (ISS-116).
+FROM golang:1.26.12@sha256:5f240956f965ebed294243ca174e775f8357e25d3a7bce8923d69c0909b08f7f AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

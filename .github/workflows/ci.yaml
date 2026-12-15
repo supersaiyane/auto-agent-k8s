@@ -29,9 +29,6 @@ jobs:
         with:
           version: v3.14.0
 
-      - name: Resolve Go builder digest for the toolchain upgrade
-        run: docker buildx imagetools inspect golang:1.26.12 | head -n 5
-
       - name: Dependencies are tidy
         run: |
           go mod tidy
