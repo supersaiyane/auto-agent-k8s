@@ -16,8 +16,12 @@ Updated 2026-12-15 against [master at d944363](https://github.com/supersaiyane/a
 
 **Recheck on 2026-12-15.** No additional closures. The cluster protection
 test passed again. Docker denied socket access during `docker info`, before
-any registry lookup. Live cluster tests remain pending. The current local
-changes have no GitHub Actions run. See [open work](ISSUES.md#open-work)
+any registry lookup. Live cluster tests remain pending. [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25)
+started remote validation. The [first run](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49595807445)
+flagged the missing sentinel declaration for ISS-115. Registered
+`ErrApprovalStale` alongside the other approval errors. The release job
+now checks the image signature, installs the downloaded chart without
+overrides and checks live controller and node image IDs (ISS-122). See [open work](ISSUES.md#open-work)
 for the evidence needed to close each item.
 
 On 2026-12-15 the stub test reproduced deletion of an existing cluster on

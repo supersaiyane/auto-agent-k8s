@@ -2,7 +2,7 @@
 
 [Open work](#open-work) · [Fixed](#fixed) · [Closed by decision](#closed-by-decision) · [Validation](STATUS.md#validation)
 
-Reviewed 2026-12-15 against `d944363` plus local changes.
+Reviewed 2026-12-15 against `d944363` plus [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25).
 Measured from the rows below, 5 outstanding (1 in progress and 4 verifying), 113 recorded fixed and 4 closed by decision.
 Historical fixes retain their original evidence and dates. The review did not retest each historical fix.
 
