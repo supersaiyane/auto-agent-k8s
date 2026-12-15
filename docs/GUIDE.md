@@ -1,9 +1,9 @@
 # auto-agent-k8s: the complete guide
 
-This guide takes you from "what is this?" to running it in production and
-changing its code. Every statement here was checked against the code on
-2026-10-07. Where a feature is configurable but does nothing yet, the guide
-says so.
+This guide covers installation, diagnosis, remediation and development on
+`master`. The node remediation switch and policy startup checks require
+the chart and binary from [PR #23](https://github.com/supersaiyane/auto-agent-k8s/pull/23)
+or a later revision containing it.
 
 **Read what you need:**
 
@@ -30,11 +30,11 @@ first look for you. It:
    for a diagnosis, and posts to Slack, Alertmanager or a ticket.
 3. **Fixes** a small set of well understood problems, but **only if you
    allow it**. Out of the box it is in **dry-run**: it writes down what it
-   *would* do and touches nothing.
+   *would* do without applying workload or node repairs. Lease renewal and
+   agent settings can still involve Kubernetes writes.
 
-Every fix passes safety checks first: quiet hours, limits on how many
-namespaces or how often it may act, per-workload circuit breakers, and a
-rate limit.
+The [safety guide](wiki/05-safety.md) explains which checks apply to
+repairs, cleanup and node actions.
 
 ---
 
@@ -47,7 +47,7 @@ rate limit.
 | **Mode** | How much the agent may do: `observe` (alert only), `suggest` (alert and say what it would do), `dry-run` (record the exact action it would take, the default), `fix` (take the action). |
 | **Watch scope** | The namespaces the agent reads and reports on, dashboard included (`agent.watchNamespaces`; empty means every namespace except the system ones). |
 | **Fix scope** | The namespaces the agent may act in today (`agent.fixNamespaces` at install, then the dashboard Settings tab), always inside the **fix ceiling** (`agent.fixCeiling`, where the chart grants writes). Outside it, fixes are only suggested (ADR-002). |
-| **Gate** | The single function every cluster change goes through (`applyMutation` in `internal/kube/gate.go`). It checks the fix scope, mode, guardrails and the rate limit. |
+| **Gate** | The function every remediation goes through (`applyMutation` in `internal/kube/gate.go`). It checks the fix scope, mode, guardrails and the rate limit. |
 | **Guardrails** | Quiet hours, blast radius (max distinct namespaces acted on per hour), circuit breaker (max actions per workload per hour), and CRD `requireApproval`. |
 | **Detector** | A check for one failure pattern, for example CrashLoopBackOff or a stuck rollout. |
 | **Remediation** | The fix for a detected problem, for example deleting a crashlooping pod so it restarts. |
@@ -129,37 +129,46 @@ that no API read was forbidden. It deletes the cluster afterwards
 
 ### 4.1 Before you install
 
-1. **Choose the namespaces** the agent may watch and act in. Each one must
-   already exist: the chart creates a write Role in each.
+1. Choose a test namespace. Namespaces in the fix ceiling must exist
+   before installation so Helm can create the write Roles.
 2. **Create a dashboard token** and store it safely:
    `openssl rand -hex 32`. Without it the dashboard API returns 503.
 3. **Decide where Prometheus lives.** The NetworkPolicy only lets the
    namespaces in `networkPolicy.allowFromNamespaces` (default `monitoring`)
    reach port 8080. Add your ingress controller's namespace too if Slack
    callbacks come in through it.
-4. **Image:** CI publishes `ghcr.io/supersaiyane/auto-agent-k8s` (tags: git
-   sha, `latest` on master, semver on `v*` tags), signed with cosign.
+4. Select a verified image built from the same revision as your chart.
+   The default tag `1.0.0` predates the safety changes. Check the
+   [image job](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49545769920)
+   for `45be011` or build and publish that revision in your own registry.
+   Pin the registry digest in `image.digest`. It overrides `image.tag`.
+   If the image job failed, do not assume `latest` contains this revision.
 
 ### 4.2 Install in dry-run (always start here)
 
 Write your settings in a values file rather than on the command line:
 
 ```yaml
-# my-values.yaml
+# my-values.yaml (private). Replace both placeholders before installing.
+image:
+  repository: ghcr.io/supersaiyane/auto-agent-k8s
+  digest: "sha256:<verified-manifest-digest>"
 agent:
+  nodeRemediation: false
   mode: dry-run
-  fixNamespaces: ["payments", "orders"]   # watched: every non-system namespace
+  watchNamespaces: ["payments"]
+  fixNamespaces: ["payments"]
 dashboard:
   token: "<from your secret store>"
 networkPolicy:
   allowFromNamespaces: ["monitoring", "ingress-nginx"]
-slack:
-  webhookUrl: "https://hooks.slack.com/services/..."
+
 ```
 
 ```bash
 helm upgrade --install auto-agent charts/auto-agent -n auto-agent --create-namespace -f my-values.yaml
 kubectl -n auto-agent rollout status ds/auto-agent
+kubectl -n auto-agent rollout status deployment/auto-agent-controller
 ```
 
 Secrets (`dashboard.token`, `slack.webhookUrl`, `slack.signingSecret`) end
@@ -179,61 +188,91 @@ Let it run in dry-run for a few days. Check:
 
 ### 4.4 Turn on fixing
 
-When the simulated actions look right:
+Review `/api/status` and the saved fix scope first. A previous dashboard
+selection can override the initial Helm list. Keep the pilot supervised.
+Check each proposed target against its current state and watch for multiple
+agents acting on the same policy.
 
 ```bash
 helm upgrade auto-agent charts/auto-agent -n auto-agent -f my-values.yaml --set agent.mode=fix
 ```
 
-or, without a rollout, edit the ConfigMap (the agent reloads it live):
+Keep `agent.nodeRemediation=false` for workload-only repairs. Enabling
+node remediation requires a Helm upgrade to change the DaemonSet and
+RBAC. The Settings tab cannot grant it. A node cordon can prevent new
+pods from scheduling there even when their namespaces are outside the fix
+scope.
+
+To pause new repairs, change the mode and verify that agents have reloaded it.
 
 ```bash
-kubectl -n auto-agent patch configmap auto-agent-config --type merge -p '{"data":{"AUTO_MODE":"fix"}}'
+kubectl -n auto-agent patch configmap auto-agent-config --type merge -p '{"data":{"AUTO_MODE":"dry-run"}}'
 ```
 
-To stop all actions immediately, set `AUTO_MODE` back to `dry-run` the same
-way.
+Also update the Helm values used for the next rollout. A mode change does
+not reverse completed repairs or recall API requests already submitted.
 
 ### 4.5 Upgrade and uninstall
 
+Before upgrading, disabling node remediation or uninstalling, record the
+current images and check for nodes marked by the agent.
+
 ```bash
-helm upgrade auto-agent charts/auto-agent -n auto-agent -f my-values.yaml
-helm uninstall auto-agent -n auto-agent
+kubectl -n auto-agent get deployment/auto-agent-controller daemonset/auto-agent \
+  -o custom-columns='NAME:.metadata.name,IMAGE:.spec.template.spec.containers[*].image'
+kubectl get nodes -o go-template='{{range .items}}{{$node := .metadata.name}}{{with .metadata.annotations}}{{if eq (index . "auto-agent.io/cordoned") "true"}}{{$node}}{{"\n"}}{{end}}{{end}}{{end}}'
 ```
 
-Uninstall leaves the `auto-agent-leader` Lease and any nodes the agent
-cordoned (they carry the annotation `auto-agent.io/cordoned=true`). Check
-with `kubectl get nodes` and uncordon by hand if needed.
+For each marked node, inspect `kubectl describe node NODE_NAME`. Check
+pressure conditions and any operator maintenance before restoring scheduling.
+An agent with node remediation disabled cannot uncordon a node. A missing
+marker does not mean a manually cordoned node is safe to uncordon.
+
+For an upgrade, preserve your existing settings and secrets in the private
+values file. Set the verified digest and start in dry-run.
+
+```bash
+helm upgrade auto-agent charts/auto-agent -n auto-agent -f my-values.yaml \
+  --set agent.mode=dry-run --set agent.nodeRemediation=false --wait
+kubectl -n auto-agent get deployment/auto-agent-controller daemonset/auto-agent \
+  -o custom-columns='NAME:.metadata.name,IMAGE:.spec.template.spec.containers[*].image'
+```
+
+Confirm both images match the chosen digest. Check the effective mode and
+scope again. If either differs from the plan, keep repairs paused and
+inspect the ConfigMap, saved scope and release values.
+
+To remove the release, use `helm uninstall auto-agent -n auto-agent`.
+Uninstall can leave the leader Lease and cordoned nodes behind.
 
 ---
 
 ## 5. Configuration
 
-This section covers the settings most people change. **Every** setting (all
-81 environment variables the agent reads, their Helm values, allowed values,
-defaults and effect, plus the chart values that do nothing yet) is in
-[docs/CONFIGURATION.md](CONFIGURATION.md), which a test keeps in step with
-the code and the chart.
-
-All settings are Helm values. The chart turns them into the
-`auto-agent-config` ConfigMap (live-reloaded for the mode, scopes and
-scaling settings) and the `auto-agent-secrets` Secret.
+The [configuration reference](CONFIGURATION.md) maps environment variables
+to Helm values and defaults. The mode reloads from `auto-agent-config`.
+Node remediation is supplied directly to the DaemonSet at startup.
 
 ### 5.1 Core
 
 | Value | Default | What it does |
 | --- | --- | --- |
 | `agent.mode` | `dry-run` | `observe`, `suggest`, `dry-run` or `fix` |
+| `agent.nodeRemediation` | `false` | Allow node cordon, uncordon and pressure eviction. Requires Helm rollout and matching RBAC |
 | `agent.watchNamespaces` | `[]` (every non-system namespace) | Namespaces to read and report on |
 | `agent.fixNamespaces` | `[]` (nowhere) | Namespaces to act in at install; each must exist |
 | `agent.fixCeiling` | `[]` (same as `fixNamespaces`) | Where write Roles exist, so the most the dashboard can enable |
 | `rbac.fixAnywhere` | `false` | One write ClusterRole; a leaked token can then disrupt any namespace |
 | `agent.excludedAnnotation` | `auto-agent.io/disable` | Put this annotation on a pod to make the agent ignore it |
-| `agent.maxActionsPer10m` | `10` | Global rate limit |
+| `agent.maxActionsPer10m` | `10` | Per-process fix limit |
 | `agent.dedupTtlSeconds` | `300` | Same problem on the same workload is reported once per window |
 | `namespace` | empty: the release namespace (`helm -n auto-agent`) | Where the agent itself runs; never watched |
 
 ### 5.2 Guardrails
+
+Each process maintains its own counters. A restart clears them. Concurrent
+actions can pass a policy check before either success is recorded. Treat
+these as local controls when sizing a pilot. See [ISS-113](../tasks/ISSUES.md).
 
 | Value | Default | What it does |
 | --- | --- | --- |
@@ -242,10 +281,15 @@ scaling settings) and the `auto-agent-secrets` Secret.
 | `guardrails.circuitBreakerThreshold` | `5` | Max actions per workload per hour before the breaker trips |
 | `guardrails.quietHours` | empty | UTC windows with no actions, e.g. `02:00-06:00,22:00-23:00` |
 
+**Before approval**, compare the live target, labels and desired value with
+the proposal. Reject it if the object has changed or been recreated.
+Stored proposals do not consistently revalidate identity and selectors
+([ISS-115](../tasks/ISSUES.md)).
+
 **Approve to fix (R3).** Set `approvals.groups` (for example
 `["slack:U123ABC"]`) and `slack.signingSecret`, and a finding with an R3 fix
 queues the exact change with Approve and Reject buttons in Slack. It is
-applied once, through the same gate, only in fix mode and inside the fix
+submitted at most once through the gate, only in fix mode and inside the fix
 scope; an unapproved change expires after `approvals.ttl` (`30m`). The queue
 is stored in the `auto-agent-approvals` ConfigMap in the agent's namespace
 (ADR-003), so a restart, an upgrade or a change of leader keeps every pending
@@ -566,14 +610,15 @@ Every field takes effect (ISS-037, 2026-10-08). The first policy whose
 | `scale.allowHPAOverride` | The scaler acts even where an HPA exists. The HPA will set replicas back on its next sync, so use it only while an HPA is being retired |
 | `safety.requireApproval` | Refuses every automated action for these pods. Fixes wait for the initial policy list. For overlapping selectors, policies requiring approval come first, then name in ascending order. Only the first matching policy applies. |
 | `safety.cooldown` | Replaces both scaler cooldowns |
-| `safety.maxActionsPerHour` | Refuses actions beyond this many per hour for this policy |
+| `safety.maxActionsPerHour` | Local hourly target for the matching policy, shared by matching workloads in one process |
 | `escalation.runbookURL` | Added to anomaly alerts |
 | `escalation.slackChannel` | Pod incident messages go to this channel's webhook (`slack.channelWebhooks`); unlisted channels use the default |
 | `escalation.ticketing` | Adds its assignees and labels to tickets; its provider and project are used when the agent has credentials for that provider |
 | `anomalies` | Prometheus z-score rules |
 
-Dry-run and the terminal's `agent gate` show the same policy refusals the
-gate applies in fix mode (ISS-081).
+Dry-run checks policy refusals without spending action budgets. The terminal
+command `agent gate` lists relevant namespace policies without choosing a
+workload. Neither predicts cumulative action counts across agents.
 
 ### 8.6 Add a namespace
 
@@ -681,7 +726,7 @@ intent the agent cannot know.
 | Dashboard panels are empty | Wrong or missing token. Reload the tab to re-enter it; check `curl /api/status` returns 200 |
 | `/api/...` returns 503 | `dashboard.token` is not set |
 | Problems detected but nothing is fixed | Check the mode (`/api/status`) and the fix scope (Settings tab): outside it fixes are only suggested. In `fix`, look for `gate: BLOCKED` in the logs: quiet hours, blast radius, circuit breaker or `requireApproval` stopped it, or `RATE LIMITED` |
-| Node pressure ignored | Check `agent.nodeRemediation` (off by default). Before disabling or upgrading, check for agent-cordoned nodes and plan manual recovery. Cordoning affects scheduling across namespaces.  Node actions are taken only by the agent pod on that node; check it runs there (`kubectl -n auto-agent get pods -o wide`) and that `NODE_NAME` is set |
+| Node pressure ignored | Check `agent.nodeRemediation` (off by default). Before disabling or upgrading, check for agent-cordoned nodes and plan manual recovery. Cordoning affects scheduling across namespaces. Node actions are taken only by the agent pod on that node; check it runs there (`kubectl -n auto-agent get pods -o wide`) and that `NODE_NAME` is set |
 | `auto_agent_api_errors_total{reason="forbidden"}` rising | The chart is missing a grant for that resource. The warning log names it. Please open an issue; `TestRBAC_ChartMatchesCode` should have caught it |
 | Kubectl panel says "outside the watch scope" | Expected for namespaces outside `agent.watchNamespaces`, the system namespaces and the agent's own; `-A` is not supported yet (PLAN-003) |
 | Slack buttons answer "no action was taken" | Buttons are not wired yet (ISS-012) |
@@ -754,14 +799,14 @@ Two roles of one binary (ADR-001, `docs/adr/ADR-001-node-and-controller-roles.md
 
 These are in [CLAUDE.md](../CLAUDE.md) and enforced by tests:
 
-1. One gate for every write (`TestMutationsOnlyThroughGate`).
+1. One gate for workload and node remediation (`TestMutationsOnlyThroughGate`).
 2. Safe by default: dry-run.
 3. One actor per target: node actions only on the agent's own node; cluster
-   loops only on the leader.
-4. The watch scope applies to every read and the fix scope to every write,
-   dashboard included (ADR-002).
+   loops only on the leader. Lease loss cancels the current scheduled pass.
+4. The watch scope selects monitored workloads. The fix scope limits workload
+   repairs. Node scheduling changes use a separate opt-in.
 5. Policy is an immutable snapshot (`Deps.Policy()`).
-6. Writes are conflict safe: merge patches, or re-read and retry.
+6. Use merge patches and conflict retries. Review stale approvals separately.
 7. RBAC matches the code exactly (`TestRBAC_ChartMatchesCode`).
 8. Nothing leaves the cluster unredacted (`TestOutboundClientsRedact`).
 9. Every inbound endpoint is authenticated.
@@ -777,7 +822,7 @@ These are in [CLAUDE.md](../CLAUDE.md) and enforced by tests:
 3. Logs and events are collected and saved as a log bundle; the LLM is asked
    for a diagnosis if enabled.
 4. `tryFixAction` hands "delete this pod" to the gate. The gate checks the
-   mode, then quiet hours, blast radius, CRD approval and the circuit breaker,
+   fix scope, mode, policy readiness, then quiet hours, blast radius, CRD approval and the circuit breaker,
    then the rate limiter.
 5. The pod is deleted; its controller recreates it. The action is written to
    the audit log, counted in `auto_agent_actions_total`, and recorded for

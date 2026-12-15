@@ -1,5 +1,7 @@
 # Checkpoint
 
+[Current status](../tasks/STATUS.md) · [Next action](#next-action) · [Upgrade checklist](GUIDE.md#45-upgrade-and-uninstall)
+
 | Date/Time | Task | Status | What Changed | Resume Vector |
 |-----------|------|--------|-------------|---------------|
 | 2026-10-07 | Pull latest + project improvement review | Done | Fast-forwarded master to origin/master (README). No code changes. Review findings delivered in chat; follow-up proposed: gate all mutations behind mode+guardrails. | internal/kube/handlers.go:221 (tryFixAction), internal/kube/guardrails.go:9, internal/kube/scaler.go:23-139, internal/kube/workloads.go:79,169-185, internal/kube/nodes.go:33-120, internal/kube/watcher.go:72-87, cmd/auto-agent/main.go:268 |
@@ -65,9 +67,11 @@
 | 2026-10-12 | PR #21 open (ISS-108), CI running; project map header updated | branches cleaned; incidents name the Deployment | port-forward on 18080 | `project_map.md:3`, `internal/kube/helpers.go:26` |
 | 2026-10-12 | Release prep on docs-release: ISS-109 (Trivy pin `.github/workflows/ci.yaml:145`), stale docs tidied, README rewritten with Upcoming features, changelog names v1.0.0 | In progress | README.md, docs/GUIDE.md, docs/wiki/08, 15, 19, 23, context_index.md, chart values comment, scripts/changelog.sh, .gitignore, tasks/ISSUES.md | `README.md` (Upcoming features), `scripts/changelog.sh:21`, `.github/workflows/ci.yaml:145` |
 | 2026-10-13 | v1.0.0 released: PR #22 merged (76ad62d), master CI and tag CI (run 38325629910) passed all four jobs, image pushed and signed. MIT LICENSE and README badges added locally, uncommitted, for the owner to push to master | Done (local changes pending push) | LICENSE (new), README.md:3-12 (badges) | `README.md:3`, `LICENSE:1` |
+| 2026-12-15 | PR #23 merged at `45be011` after v1.0.1 | Verification, mutation and kind tests passed | Node RBAC, initial policy sync, lease cancellation, dependency updates and release checks | [Status](../tasks/STATUS.md), [CI evidence](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49542446095) |
+
 ## Next action
 
-1. Owner pushes LICENSE and the README badges to master; tag `v1.0.1` if the
-   license should ship inside a release.
-2. Upcoming features (README): incident correlation, OIDC dashboard sign-in,
-   ResourceQuota raises behind a ceiling. Each needs a plan first.
+1. Confirm the [image job for the merge](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49545769920) before using a registry image. For a rollout, follow the [upgrade checklist](GUIDE.md#45-upgrade-and-uninstall).
+2. Start ISS-113 in `internal/kube/policycheck.go` and `internal/kube/gate.go`. Reproduce concurrent budget use across agent processes before changing the implementation.
+3. Address ISS-115 in `internal/kube/approval_fixes.go` and `internal/kube/approvals.go`. Cover target replacement, changed policy and recovery after leader failover.
+4. Keep remediation supervised until these tests pass. Continue with [ISS-117 through ISS-119](../tasks/STATUS.md#remaining-work).

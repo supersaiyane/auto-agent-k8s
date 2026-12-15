@@ -2,18 +2,18 @@
 
 ## RBAC
 
-Since 2026-10-07 (ISS-009) the chart grants exactly what the code calls, and
-`TestRBAC_ChartMatchesCode` (internal/kube) renders the chart and fails on any
-missing or unused grant.
+The controller and node agent have separate service accounts. Review the
+[ClusterRoles](../../charts/auto-agent/templates/clusterrole.yaml) and
+[write Roles](../../charts/auto-agent/templates/roles.yaml) together.
 
-- **ClusterRole `auto-agent`**: read-only (`get`/`list`/`watch` on what the
-  detectors read) plus `patch` on nodes, which are cluster-scoped and are only
-  cordoned by the agent running on that node.
-- **Role `auto-agent-write` in each `fixCeiling` namespace**: delete pods,
-  create pod evictions, patch/update deployments, delete jobs. No workload
-  write exists outside the fix ceiling (ADR-002). Each of these namespaces
-  must exist before install. `rbac.fixAnywhere` swaps the Roles for one
-  ClusterRole.
+- The controller reads cluster state. The node agent watches nodes. Only the
+  node agent receives node patch permission when `agent.nodeRemediation=true`.
+  The handler checks its own node name. Kubernetes grants this permission
+  cluster-wide, so enabling it expands the impact of that service account.
+- Workload write Roles are scoped to the fix ceiling by default.
+  `auto-agent-node-write` allows pod deletion and optionally eviction.
+  `auto-agent-write` covers controller repairs. With `rbac.fixAnywhere=true`
+  Helm grants workload permissions through ClusterRoles instead.
 - **Role `auto-agent-leader` in the agent's namespace**: create leases, and get/update
   only the `auto-agent-leader` lease.
 - **Role `auto-agent-config` in the agent namespace**: read its ConfigMap.

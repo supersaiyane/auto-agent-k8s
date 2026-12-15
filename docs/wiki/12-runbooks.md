@@ -41,7 +41,7 @@ For each issue type, what the agent does automatically and what requires manual 
 
 ## Node Pressure
 
-**Agent does**: Cordons node, evicts non-critical pods, uncordons on recovery.
+**Agent does**: Reports pressure. With `agent.nodeRemediation=true` in fix mode, the agent may cordon, request eligible evictions and uncordon a marked node on recovery. [Check node state before upgrading](../GUIDE.md#45-upgrade-and-uninstall).
 **Manual**:
 - **Memory**: Check for pods without limits, memory leaks, log accumulation
 - **Disk**: `df -h` on node, clean up container images: `crictl rmi --prune`

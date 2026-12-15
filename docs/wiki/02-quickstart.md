@@ -7,6 +7,7 @@ This page only points to the owner of the topic, so the steps cannot drift.
 - **The raw manifests and demo apps** (`deployment/deploy.sh`, chaos tests): [Testing](08-testing.md).
 - **Every setting**: [CONFIGURATION.md](../CONFIGURATION.md).
 
-The agent starts in `dry-run`, watches every namespace except the system ones,
-and acts nowhere until you set `agent.fixNamespaces` or enable a namespace in
-the dashboard's Settings tab.
+The agent starts in `dry-run`. To repair workloads, select an eligible
+namespace and enable `fix` mode. Leave `agent.nodeRemediation=false` for
+workload-only operation. [Check chart and image compatibility](../GUIDE.md#45-upgrade-and-uninstall)
+before upgrading.

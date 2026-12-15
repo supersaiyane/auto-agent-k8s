@@ -1,14 +1,35 @@
 # Status
 
-Last updated: 2026-10-12
+Updated 2026-12-15 against [master at 45be011](https://github.com/supersaiyane/auto-agent-k8s/commit/45be01148af379465a18832e9f69e9b5c04ceefd).
 
-Release v1.0.0 in preparation on branch docs-release (2026-10-12): stale docs
-tidied (allowlist wording replaced by the ADR-002 scopes, unread values and
-unsent Slack buttons claims removed), README rewritten from the code with an
-Upcoming features section, and the CI image job fixed (ISS-109). The tag is
-pushed only after the image job passes on master.
+## Changes since v1.0.0
 
-## Active plan
+| Revision | What changed | Operator action |
+| --- | --- | --- |
+| [v1.0.1](https://github.com/supersaiyane/auto-agent-k8s/tree/v1.0.1) | MIT license and README badges | No remediation change |
+| [PR #23](https://github.com/supersaiyane/auto-agent-k8s/pull/23) on master | Node remediation opt-in, conditional RBAC, policy readiness and precedence, scheduled check cancellation on lease loss | [Review the upgrade checklist](../docs/GUIDE.md#45-upgrade-and-uninstall). The chart still defaults to image `1.0.0`. |
+| Same merge | Go 1.26.12, x/net v0.64.0 and digest-pinned builder. Image publication waits for mutation checks and uses the scanned build. | Verify the [push workflow](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49545769920) and image digest before deployment. |
+
+[PR validation](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49542446095)
+passed verification, mutation and kind end-to-end testing. The coverage gate
+reported 95.0% after excluding the HTTP test helper. The full profile
+reported 94.7%. The Go dependency scan reported no vulnerabilities. These
+results apply to the tested source revision. Publication runs separately.
+
+## Remaining work
+
+Recommended deployment stage: supervised pilot, starting in dry-run.
+The [issue register](ISSUES.md) tracks these outstanding safety concerns.
+
+| Priority | Work | Acceptance test |
+| --- | --- | --- |
+| P0 | ISS-113, shared action limits | Concurrent agents cannot exceed one policy allowance. Restart or failover preserves prior reservations. |
+| P0 | ISS-115, stale approvals | Reject a replaced target or changed precondition and evaluate current workload labels before applying. |
+| P1 | ISS-117, simulation | Compare dry-run decisions with live decisions under equivalent limits, including cleanup. |
+| P1 | ISS-118, event handling | Saturate handlers, then verify eventual reconciliation and observable retry counts. |
+| P1 | ISS-119, scale testing | Measure API load, queue latency and recovery during simultaneous node and controller disruption. |
+
+## Historical implementation notes
 
 `docs/plans/PLAN-002-reload-coverage-and-gaps.md`: phase 8 done 2026-10-07
 (config package, no env reads outside it, log level, injected clock, coverage

@@ -1,22 +1,21 @@
 # Configuration reference
 
 Every setting the agent reads, with its Helm value, allowed values, default
-and effect. Built from the code on 2026-10-07.
+and effect. Node remediation and budget scope reviewed on 2026-12-15.
+See the [upgrade checklist](GUIDE.md#45-upgrade-and-uninstall) before changing chart or image versions.
 
 All variables are read in one place, `config.Load` in `internal/config`
 (no other code calls `os.Getenv`; `TestNoEnvReadsOutsideConfig` enforces it).
-`TestConfigReference_MatchesCodeAndChart` (in `internal/config`) keeps this
-file honest: it fails if `config.Load` reads a variable that is not listed here,
-if a variable listed here is no longer read, or if the chart sets a variable
-that is neither read nor listed under
-[Set by the chart but not read](#set-by-the-chart-but-not-read).
+`TestConfigReference_MatchesCodeAndChart` checks that documented variable
+names agree with the loader and chart. See [chart-only values](#chart-values-that-shape-the-deployment)
+for image selection and deployment options.
 
 ## How configuration reaches the agent
 
 1. You set **Helm values** (`values.yaml` or `--set`).
 2. The chart writes them into the **ConfigMap** `auto-agent-config` and the
    **Secret** `auto-agent-secrets` (both in the agent's namespace).
-3. The DaemonSet loads both as **environment variables**. Anything in the
+3. The DaemonSet and controller Deployment load both as **environment variables**. Anything in the
    chart's `env:` list is added on top and wins over the ConfigMap.
 4. The agent reads the variables at startup. It has **no command-line flags**.
 
@@ -25,7 +24,7 @@ restart: `AUTO_MODE`, `SCALE_CPU_THRESHOLD`, `MAX_SCALE_STEP`, `MAX_REPLICAS`,
 `MIN_REPLICAS`, `COOLDOWN_UP`, `COOLDOWN_DOWN`, `WATCH_NAMESPACES`,
 `FIX_NAMESPACES` (and the deprecated `NAMESPACE_ALLOWLIST`). An
 invalid `AUTO_MODE` is ignored and the old mode stays. Every other key needs a
-pod restart (`kubectl -n auto-agent rollout restart ds/auto-agent`). Adding a
+restart of the affected pods. Use Helm for `agent.nodeRemediation` to update the DaemonSet and RBAC together. Adding a
 namespace to the fix ceiling also needs `helm upgrade`, which creates its write
 Role.
 
@@ -59,10 +58,10 @@ env:
 
 | Variable | Helm value | Allowed values | Default | Effect | Read in |
 | --- | --- | --- | --- | --- | --- |
-| `MAX_ACTIONS_PER_10M` | `agent.maxActionsPer10m` | positive integer | `10` | Global rate limit: actions per 10 minutes, all workloads. Needs a restart | `internal/policy/policy.go` |
-| `BLAST_RADIUS_MAX_NAMESPACES` | `guardrails.blastRadiusMaxNamespaces` | positive integer | `5` | Distinct namespaces acted on per hour before further actions are blocked | `cmd/auto-agent/run.go` |
-| `HOUSEKEEPING_MAX_ACTIONS_PER_10M` | `guardrails.housekeepingMaxPer10m` | positive integer | `10` | Cleanup actions (evicted pods, old failed jobs) per 10 minutes; housekeeping has its own budget and does not use the blast radius, the circuit breaker or the fix rate limit (ISS-025) | `cmd/auto-agent/run.go` |
-| `CIRCUIT_BREAKER_THRESHOLD` | `guardrails.circuitBreakerThreshold` | positive integer | `5` | Actions per workload per hour before the breaker trips and alerts | `cmd/auto-agent/run.go` |
+| `MAX_ACTIONS_PER_10M` | `agent.maxActionsPer10m` | positive integer | `10` | Fix attempts per process across workloads in a 10-minute window. Requires restart | `internal/policy/policy.go` |
+| `BLAST_RADIUS_MAX_NAMESPACES` | `guardrails.blastRadiusMaxNamespaces` | positive integer | `5` | Distinct namespaces per process per hour before further actions are blocked | `cmd/auto-agent/run.go` |
+| `HOUSEKEEPING_MAX_ACTIONS_PER_10M` | `guardrails.housekeepingMaxPer10m` | positive integer | `10` | Cleanup actions per process per 10 minutes (evicted pods and old failed jobs). Housekeeping has its own budget and does not use the blast radius, the circuit breaker or the fix rate limit (ISS-025) | `cmd/auto-agent/run.go` |
+| `CIRCUIT_BREAKER_THRESHOLD` | `guardrails.circuitBreakerThreshold` | positive integer | `5` | Attempts per workload per process per hour before the breaker trips and alerts | `cmd/auto-agent/run.go` |
 | `QUIET_HOURS` | `guardrails.quietHours` | comma-separated `HH:MM-HH:MM` in UTC; windows may cross midnight | empty (none) | No actions inside these windows; detection and alerts continue | `cmd/auto-agent/run.go` |
 
 ## Scaling
@@ -281,6 +280,7 @@ leader drops what is pending (ISS-078).
 | `KUBE_API_QPS` | `agent.apiQps` | positive integer | `50` | Kubernetes API requests per second each pod may send (client-side limit). Lower it on large clusters with many nodes | `cmd/auto-agent/main.go` |
 | `KUBE_API_BURST` | `agent.apiBurst` | positive integer | `100` | Short bursts above `KUBE_API_QPS` | `cmd/auto-agent/main.go` |
 | `AGENT_ROLE` | set per workload by the chart | `all`, `node`, `controller` | `all` | `node`: watches its own node, forwards events, serves only probes and metrics. `controller`: cluster loops, the event log, dashboard and API. `all`: both in one process, for local runs. Anything else stops the agent at start | `cmd/auto-agent/run.go` |
+| `NODE_REMEDIATION` | `agent.nodeRemediation` | boolean | false | Opt in to node cordon, uncordon and pod eviction under pressure. Node scheduling affects every namespace. Requires a Helm upgrade for RBAC. | `internal/kube/nodes.go` |
 | `CONTROLLER_URL` | set by the chart | URL of the controller Service | empty | Where a node agent sends its events; required for `node` | `cmd/auto-agent/run.go` |
 | `INTERNAL_TOKEN` | generated by the chart (Secret) | any string; use `openssl rand -hex 32` | empty | Authenticates node agents to the controller's event ingest; required for `node`, and the controller refuses forwarded events without it | `cmd/auto-agent/run.go`, `internal/httpapi/ingest.go` |
 
@@ -290,7 +290,6 @@ The chart sets these from the pod itself. Do not override them.
 
 | Variable | Helm value | Allowed values | Default | Effect | Read in |
 | --- | --- | --- | --- | --- | --- |
-| `NODE_REMEDIATION` | `agent.nodeRemediation` | boolean | false | Opt in to node cordon, uncordon and pod eviction under pressure. Node scheduling affects every namespace. Requires a Helm upgrade for RBAC. | `internal/kube/nodes.go` |
 | `NODE_NAME` | none (`spec.nodeName`) | node name | empty | The pod informer and node actions cover only this node; empty disables node actions | `cmd/auto-agent/run.go`, `internal/kube/watcher.go` |
 | `POD_NAME` | none (`metadata.name`) | pod name | empty | Leader election identity, dashboard top bar | `cmd/auto-agent/run.go`, `internal/leader/leader.go` |
 | `POD_NAMESPACE` | none (`metadata.namespace`) | namespace | empty | Namespace of the ConfigMap that is hot reloaded | `cmd/auto-agent/run.go` |

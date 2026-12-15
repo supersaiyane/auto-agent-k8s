@@ -2,11 +2,11 @@
 
 **New here?** Start with the complete guide: [docs/GUIDE.md](../GUIDE.md) (concepts, local try-out, deploy, dashboard, API, operations, troubleshooting, architecture, development).
 
-Complete documentation for the Kubernetes auto-remediation agent.
+For an existing installation, start with the [upgrade checklist](../GUIDE.md#45-upgrade-and-uninstall), [safety guide](05-safety.md) and [project status](../../tasks/STATUS.md).
 
 ## Getting Started
 1. [Overview](01-overview.md): What it is, architecture, feature summary
-2. [Quick Start](02-quickstart.md): Deploy in 60 seconds
+2. [Quick Start](02-quickstart.md): Run a local trial
 
 ## Configuration
 3. [Configuration Reference](03-configuration.md): All settings, modes, env vars
@@ -35,7 +35,7 @@ Complete documentation for the Kubernetes auto-remediation agent.
 16. [Architecture Deep Dive](10-architecture.md): Package structure, event flow, data persistence
 17. [Testing Guide](08-testing.md): Chaos suite, unit tests, break-fix manual testing
 18. [Contributing](20-contributing.md): Add a new detector, PR checklist
-19. [Changelog](19-changelog.md): Version history
+19. [Historical changelog through v1.0.0](19-changelog.md) and [subsequent changes](../../tasks/STATUS.md)
 
 ## Reference
 20. [Troubleshooting](11-troubleshooting.md): Every error mapped to root cause + fix

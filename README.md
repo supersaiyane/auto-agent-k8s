@@ -8,19 +8,36 @@
 [![Helm](https://img.shields.io/badge/helm%20chart-1.0.0-0F1689?logo=helm&logoColor=white)](charts/auto-agent)
 [![Coverage](https://img.shields.io/badge/coverage-95%25-brightgreen)](scripts/coverage-check.sh)
 [![Mutation tested](https://img.shields.io/badge/mutation%20tested-gremlins-orange)](Makefile)
-[![Image](https://img.shields.io/badge/image-signed%20%2B%20SBOM-success?logo=sigstore&logoColor=white)](.github/workflows/ci.yaml)
 [![Default mode](https://img.shields.io/badge/default%20mode-dry--run-informational)](docs/CONFIGURATION.md)
 
-A Kubernetes remediation agent. It detects unhealthy pods, workloads, nodes,
-storage and networking, and (only where and when you allow it) fixes them:
-restarts a crashlooping pod, rolls back a stuck rollout, scales a deployment,
-cordons and drains a node under pressure, reloads workloads after a config
-change.
+auto-agent-k8s watches Kubernetes workloads and nodes, gathers evidence when
+they fail, and suggests or applies a fix. For example, it can restart a
+crashing pod, roll back a stalled deployment or reload workloads after a
+configuration change.
 
-It ships in **dry-run**: it detects and records what it would do, and changes
-nothing until you set `agent.mode: fix`. Workload changes are limited to the namespaces you name (the fix scope).
-Node pressure remediation requires a separate opt-in with `agent.nodeRemediation=true`.
-Cordoning affects scheduling across all namespaces on the node.
+**Start in dry-run.** The agent records proposed repairs without changing
+workloads or nodes. It still maintains its leader lease and can write its
+own settings and approval records. The default fix scope is empty.
+
+> **Upgrading from v1.0.x?** The chart still defaults to image `1.0.0`.
+> [PR #23](https://github.com/supersaiyane/auto-agent-k8s/pull/23) is on
+> `master` at `45be011`. To use these changes, pair the updated chart with
+> an image built from that commit or a later revision containing it.
+> [Check the image and any cordoned nodes before upgrading](docs/GUIDE.md#45-upgrade-and-uninstall).
+
+## What the agent can change
+
+| Operation | Default | How to enable it |
+| --- | --- | --- |
+| Detect incidents and preview repairs | Dry-run | Select a test namespace for realistic workload previews |
+| Repair workloads | Off | Set `agent.mode=fix` and include the namespace in the effective fix scope |
+| Cordon or uncordon a node | Off | Also set `agent.nodeRemediation=true` through Helm. A cordon affects scheduling across namespaces |
+| Evict pods under node pressure | Off | Enable node remediation. Evictions require a cordoned node and an eligible pod in the fix scope |
+
+**Before unattended operation**, account for two open issues. Action limits
+are local to each process and reset on restart ([ISS-113](tasks/ISSUES.md)).
+A queued approval can outlive the resource state it describes
+([ISS-115](tasks/ISSUES.md)). Check the live object before approving a fix.
 
 ## Start here
 
@@ -57,30 +74,25 @@ It runs as two parts (ADR-001):
 - a **controller** (Deployment, leader elected), which runs the cluster-wide
   checks, the dashboard and API, the approval queue and config reload.
 
-```
- node pod informers ───┐
- leader-only loops ────┼─> detectors ─> applyMutation (internal/kube/gate.go) ─> Kubernetes API
-                       │                  1. mode: observe | suggest | dry-run | fix
-                       │                  2. fix scope (ADR-002)
-                       │                  3. guardrails: quiet hours, blast radius,
-                       │                     circuit breaker, CRD policy, approval
-                       │                  4. rate limiter (housekeeping has its own)
-                       └─> Slack, Alertmanager, PagerDuty, OpsGenie, email,
-                           tickets, GitOps, LLM (all redacted, internal/redact)
-```
+The elected controller runs scheduled cluster checks using the lease
+context. Losing the lease cancels those checks. Node agents keep watching
+their own nodes independently.
 
-Reads follow the **watch scope** (every non-system namespace by default) and
-writes follow the **fix scope** (`agent.fixNamespaces`, empty by default, so
-nowhere). Outside the fix scope the agent only suggests.
+`agent.watchNamespaces` selects workloads to monitor. `agent.fixNamespaces`
+sets the initial workload fix scope. A saved dashboard selection takes
+precedence within the RBAC ceiling. The node remediation switch is separate.
 
-Every write to the cluster goes through one gate. Tests enforce the design,
-not just describe it:
+[The remediation gate](internal/kube/gate.go) checks scope, mode, policy
+readiness, guardrails and available capacity before applying a fix.
+[The safety guide](docs/wiki/05-safety.md) explains the exceptions and limits.
 
 | Guarantee | Enforced by |
 | --- | --- |
-| No write outside the gate | `TestMutationsOnlyThroughGate` (parses the source) |
-| No write outside `fix` or past a guardrail | `TestGate_NoMutationOutsideFixOrWhenBlocked` |
-| No write outside the fix scope | `TestGate_OutsideFixScopeOnlySuggests` |
+| Workload repairs pass through the gate | `TestMutationsOnlyThroughGate` (parses the source) |
+| No repair outside `fix` or past a guardrail | `TestGate_NoMutationOutsideFixOrWhenBlocked` |
+| No workload repair outside the fix scope | `TestGate_OutsideFixScopeOnlySuggests` |
+| Node writes require opt-in and failed cordons stop eviction | `TestRBAC_NodeRemediationOptIn`, `TestNodePressure_DisabledOrCordonFailed` |
+| Startup and lease loss block unsafe work | `TestGate_WaitsForInitialPolicies`, `TestGate_CancelledTerm` |
 | Only the agent on a node acts on that node | `TestNodePressure_OnlyAgentOnThatNodeActs` |
 | RBAC grants exactly what the code calls | `TestRBAC_ChartMatchesCode` (renders the chart) |
 | Workload writes only through namespaced Roles | `TestRBAC_WritesAreNamespacedAndLeasePinned` |
@@ -88,24 +100,21 @@ not just describe it:
 | Dashboard API needs a token and reads only watched namespaces | `TestAPI_EveryRouteRequiresToken`, `TestAPI_NoRouteLeaksNonAllowlistedNamespaces`, `TestNodeFigures_ReadOnlyWatchedNamespaces` |
 | No secret leaves the cluster in LLM, Slack, tickets, PRs or alerts | `TestOutboundClientsRedact` |
 
-## Install (Helm)
+## Install with Helm
+
+For a local trial, use the [kind quick start](#quick-start-kind). For a
+shared cluster, prepare a private values file with a verified image digest,
+a dashboard token and a test namespace. See the [installation guide](docs/GUIDE.md#4-deploy-to-a-real-cluster).
 
 ```bash
 helm upgrade --install auto-agent charts/auto-agent -n auto-agent --create-namespace \
-  --set "agent.fixNamespaces={default,payments}" \
-  --set dashboard.token="$(openssl rand -hex 32)"
+  -f my-values.yaml --set agent.mode=dry-run --set agent.nodeRemediation=false
+kubectl -n auto-agent rollout status deployment/auto-agent-controller
+kubectl -n auto-agent rollout status daemonset/auto-agent
 ```
 
-- The agent watches every namespace except the system ones and acts only in
-  `agent.fixNamespaces` (ADR-002). Each of those must exist and gets a write
-  Role. The Settings tab can narrow or widen the fix scope later, but only
-  inside `agent.fixCeiling`.
-- Start in `dry-run` (the default), watch the Dry run tab or `/api/dry-run`,
-  then set `agent.mode=fix` when the simulated actions look right.
-- Without `dashboard.token` the `/api/` endpoints return 503.
-
-Full walkthrough, production values file and upgrade steps:
-[docs/GUIDE.md, section 4](docs/GUIDE.md#4-deploy-to-a-real-cluster).
+Check `/api/status` and `/api/dry-run` with the dashboard token. Without a
+token the API returns 503. Keep node remediation disabled during the pilot.
 
 ## Develop
 
@@ -127,8 +136,7 @@ in [tasks/STATUS.md](tasks/STATUS.md) and every finding is in
 
 ## Features
 
-Built from the code (handlers, detectors, the gate, the chart), checked on
-2026-10-12. Every detector has a test (`TestEveryDetectorHasATest` keeps it
+The feature inventory describes the source on `master`. Every detector has a test (`TestEveryDetectorHasATest` keeps it
 that way). Code paths and tests for each row:
 [docs/wiki/23-feature-status.md](docs/wiki/23-feature-status.md).
 
@@ -147,14 +155,14 @@ that way). Code paths and tests for each row:
 Incidents name the Deployment (`deployment/<name>`), not its ReplicaSet, so
 one app keeps one name across rollouts.
 
-### Remediation (only in `fix` mode, in the fix scope, all through the gate)
+### Remediation in fix mode
 
 | Action | Triggered by |
 | --- | --- |
 | Delete pod (restart) | CrashLoopBackOff, ImagePullBackOff, init container failure, NotReady |
 | Roll back Deployment | Stuck rollout (ProgressDeadlineExceeded) |
 | Scale Deployment up / down | CPU above / below threshold (skipped if an HPA exists) |
-| Cordon node, evict pods, uncordon | Node pressure starts / clears (skips critical and StatefulSet pods) |
+| Cordon node, evict pods, uncordon | Requires node opt-in. Memory or disk pressure triggers cordoning. Eviction skips critical and StatefulSet pods |
 | Expand a PVC | Claim almost full, only when the StorageClass allows it, after approval |
 | Reload workloads | A referenced ConfigMap (or, opt in, Secret) changed; one workload at a time, rolled back on stall |
 | Clean up evicted pods, delete old failed Jobs | Housekeeping, on its own budget so it never spends the fix budget |
@@ -170,14 +178,14 @@ leader change does not lose it (ADR-003).
 | Feature | Status |
 | --- | --- |
 | Modes: observe, suggest, dry-run, fix | Working; dry-run is the default |
-| Single mutation gate for every cluster write | Working; enforced by a source-parsing test |
-| Watch scope and fix scope (ADR-002) | Working on every read and write, dashboard included |
-| Guardrails: quiet hours, blast radius, circuit breaker, CRD policies | Working on every action; limits configurable |
+| Single gate for remediation | Working; enforced by a source-parsing test |
+| Watch scope and fix scope (ADR-002) | Workload scope and dashboard selection. Node cordoning is cluster-scoped |
+| Guardrails: quiet hours, blast radius, circuit breaker, CRD policies | Configurable per process. Cleanup has separate limits |
 | Rate limiters (fixes and housekeeping) | Working; fail closed if missing |
 | Deduplication | Working |
 | Dry-run log of simulated actions | Working; does not spend the real budget |
 | One actor per node, leader-only cluster loops | Working |
-| Conflict-safe writes | Working: merge patches, retries on conflict |
+| Conflict-safe writes | Merge patches and selected retries. Pending approvals can become stale |
 | Policy and config hot reload | Working, including switching to dry-run |
 
 ### Security
@@ -186,11 +194,11 @@ leader change does not lose it (ADR-003).
 | --- | --- |
 | Dashboard API bearer token | Working; 503 if no token is set |
 | Slack callback signature check, named approvers | Working |
-| Least-privilege RBAC, checked against the code | Working; writes only in `agent.fixCeiling` (or one ClusterRole with `rbac.fixAnywhere`) |
+| Least-privilege RBAC, checked against the code | Workload writes use namespace Roles by default. Node patch and pressure eviction require opt-in |
 | Forbidden API reads counted and logged | Working (`auto_agent_api_errors_total`) |
 | Secret and PII redaction on everything sent out | Working: LLM, Slack, escalation, tickets, PRs, alerts, terminal output |
 | NetworkPolicy | Working (allows `monitoring` by default) |
-| Hardened container | Working: distroless, non-root, read-only root, pinned images |
+| Hardened container | Distroless, non-root, read-only root. Set `image.digest` to pin the deployed image |
 | Admission webhook (limits, probes, blocked images; optional image mirror) | Working, off by default |
 
 ### Integrations
@@ -221,10 +229,10 @@ leader change does not lose it (ADR-003).
 | Feature | Status |
 | --- | --- |
 | `make verify` | Working; fails on any lint or govulncheck finding |
-| Test coverage | 95.0 percent of statements, measured 2026-10-12 (7364 of 7750); every package at 90 or more and code that can change the cluster or leak data at 100, enforced by `scripts/coverage-check.sh` |
-| `make mutation` | Working; runs in CI |
-| `make e2e` on kind | Working; runs in CI |
-| CI: verify, e2e, mutation, image scan (Trivy), SBOM, cosign signing, semver tags | Working on every push and `v*` tag |
+| [PR #23 verification](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49542446095) | Passed race tests, lint, dependency scan, Helm checks, dashboard tests and kind end-to-end tests |
+| Statement coverage in that run | 95.0% excluding the HTTP test helper, 94.7% overall. The [coverage script](scripts/coverage-check.sh) enforces package and strict-function floors |
+| Mutation testing in that run | All 172 mutations detected across the selected packages and functions |
+| [Image workflow](.github/workflows/ci.yaml) | Eligible branch and tag pushes run a separate image job after verification, end-to-end and mutation tests. Check its result for publication and signing |
 
 ## Upcoming features
 
@@ -250,7 +258,7 @@ Full wiki: [docs/wiki/](docs/wiki/README.md), including
 [dashboard](docs/wiki/06-dashboard.md),
 [security hardening](docs/wiki/15-security-hardening.md),
 [troubleshooting](docs/wiki/11-troubleshooting.md) and the
-[changelog](docs/wiki/19-changelog.md).
+[historical changelog](docs/wiki/19-changelog.md). See [changes since v1.0.0 and remaining work](tasks/STATUS.md).
 
 ## License
 

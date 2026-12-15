@@ -96,22 +96,22 @@ handleCrashLoop() / handleOOM() / etc.
     └── event recorder
 ```
 
+When all handler slots are occupied, the watcher drops the incoming event.
+See [ISS-118](../../tasks/ISSUES.md). The diagram shows the paths available
+to handlers. The selected path depends on the incident and configured integrations.
+
 ## Leader vs Per-Node
 
-| Per-Node (all DaemonSet pods) | Leader-Only (one pod) |
-|---|---|
-| Pod watcher (local node only via NODE_NAME filter) | Auto-scaler (30s) |
-| Node pressure handler (cordon/evict) | Anomaly checker (CRD PromQL) |
-| Log retention cleanup | Failed job scanner (2min) |
-| Config hot-reload | Stuck rollout detector (2min) |
-| HTTP server + dashboard | Evicted pod cleanup (2min) |
-| | Service endpoint check (2min) |
-| | Node health check (2min) |
-| | PVC/DNS/cert/RBAC scanner (5min) |
-| | Fix verification (30s) |
-| | Baseline collection (5min) |
-| | Deploy tracker (2min) |
-| | Self-monitoring (3min) |
+| Role | Responsibilities |
+| --- | --- |
+| Node DaemonSet | Watch local pods and the local node, report pressure, run probes, forward events and serve health endpoints. Node repairs require explicit opt-in. |
+| Controller Deployment | Serve the dashboard and API. Standby controllers forward leader requests. Self-checks also run on standby. |
+| Elected controller | Run scheduled cluster checks, scaling, cleanup and recovery checks. The leader handles approval decisions. |
+
+[Lease election](../../internal/leader/leader.go) supplies a context for
+each term. [Scheduled checks](../../cmd/auto-agent/run.go) stop starting
+new work for that term when it ends. The controller rejoins the election.
+Cancellation cannot undo a request already accepted by Kubernetes.
 
 ## Internal Components
 
@@ -119,7 +119,7 @@ handleCrashLoop() / handleOOM() / etc.
 
 | Component | File | What it does |
 |-----------|------|-------------|
-| **BlastRadiusTracker** | `auditlog.go` | Limits actions to max 5 namespaces per hour. Resets on window expiry. Prevents cluster-wide cascading remediation. |
+| **BlastRadiusTracker** | `auditlog.go` | Tracks distinct namespaces per process in a rolling window. |
 | **QuietHours** | `auditlog.go` | Parses `QUIET_HOURS` env (e.g., `"02:00-06:00"`) and blocks fix actions during maintenance windows. Supports overnight windows (`"22:00-06:00"`). |
 | **CircuitBreaker** | `ratelimit/circuit.go` | Per-workload action counter. Trips after threshold (default 5) within window (default 1hr). Fires Alertmanager critical alert on trip. Auto-resets after window. |
 
@@ -128,15 +128,16 @@ handleCrashLoop() / handleOOM() / etc.
 | Component | File | What it does |
 |-----------|------|-------------|
 | **DeployTracker** | `correlation.go` | Records deployment changes (image, revision, replicas) for `/api/deploys` and the Deploys tab. `ScanDeployments()` runs in the leader's job loop. Incidents are not linked to deploys (the unused `CorrelateIncident` was removed, ISS-095). |
-| **ComplianceTracker** | `compliance.go` | Collects incidents and actions. `GenerateReport()` produces: total incidents, auto-remediated, MTTR, remediation rate, incidents by reason/namespace. Available via `GET /api/compliance`. |
-| **LearningMode** | `learning.go` | Samples CPU per workload from Prometheus. Computes avg, stddev, auto-tunes thresholds (avg + 2*stddev). Persists to `baselines.json`. `GetThreshold()` returns learned or global default. |
-| **FixTracker** | `fixtracker.go` | Tracks every remediation action. Verifies recovery by checking Deployment ReadyReplicas. Resolves RS name → Deployment name. States: pending → fixed or not-fixed (15min timeout). |
+| **ComplianceFromEvents** | `compliance.go` | Reads events and reports total incidents, auto-remediated, MTTR, remediation rate, incidents by reason/namespace. Available via `GET /api/compliance`. |
+| **LearningMode** | `learning.go` | Samples CPU per workload from Prometheus. Computes avg, stddev, auto-tunes thresholds (avg + 2*stddev). Baselines are held in memory by the current startup configuration. `GetThreshold()` returns learned or global default. |
+| **FixTracker** | `fixtracker.go` | Tracks repairs that request verification. Verifies recovery by checking Deployment ReadyReplicas. Resolves RS name → Deployment name. States: pending → fixed or not-fixed (15min timeout). |
 
 ## Data Persistence
 
 | File | Contents | Survives restart |
 |------|----------|-----------------|
-| `/var/log/auto-agent/events.jsonl` | Dashboard events (JSONL, loaded on startup) | Yes (hostPath volume) |
+| Process memory | Policy and rate-limit counters | No |
+| `/var/log/auto-agent/events.jsonl` | Dashboard events (JSONL, loaded on startup) | Depends on volume and node placement |
 | `/var/log/auto-agent/audit.jsonl` | Action audit log (action, result, mode) | Yes |
-| `/var/log/auto-agent/baselines.json` | Learning mode CPU baselines per workload | Yes |
+| `auto-agent-approvals` ConfigMap | Queued proposals and decisions | Yes, while the ConfigMap exists |
 | `/var/log/auto-agent/<ns>/<workload>/...` | Incident log bundles (logs + events) | Yes |
