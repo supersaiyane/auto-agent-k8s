@@ -65,7 +65,7 @@ func approvalErr(err error) error {
 		return nil
 	case errors.Is(err, kube.ErrApprovalUnknown):
 		return mappedErr{err: err, kind: httpapi.ErrApprovalNotFound}
-	case errors.Is(err, kube.ErrApprovalDecided):
+	case errors.Is(err, kube.ErrApprovalDecided), errors.Is(err, kube.ErrApprovalStale):
 		return mappedErr{err: err, kind: httpapi.ErrApprovalConflict}
 	}
 	return err

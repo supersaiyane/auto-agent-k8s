@@ -12,6 +12,7 @@ import (
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 
 	eventsvc "github.com/supersaiyane/auto-agent-k8s/internal/events"
 )
@@ -83,10 +84,12 @@ func CheckDaemonSetMissing(ctx context.Context, deps *Deps) {
 				continue
 			}
 			var stuck, stuckNames []string
+			stuckIDs := map[string]types.UID{}
 			for j := range pods {
 				if since, ready := notReadyFor(&pods[j], now); !ready && since >= stuckFor {
 					stuck = append(stuck, fmt.Sprintf("`%s` on `%s` (%s)", pods[j].Name, pods[j].Spec.NodeName, waitingState(&pods[j])))
 					stuckNames = append(stuckNames, pods[j].Name)
+					stuckIDs[pods[j].Name] = pods[j].UID
 				}
 			}
 			sort.Strings(stuck)
@@ -102,7 +105,7 @@ func CheckDaemonSetMissing(ctx context.Context, deps *Deps) {
 				Fix:     fmt.Sprintf("describe the stuck pods (`kubectl describe pod <name> -n %s`); deleting one recreates it on its node", ns)}
 			if len(stuck) > 0 {
 				f.Details = append(f.Details, "Not ready for "+stuckFor.String()+" or more: "+strings.Join(stuck, ", "))
-				f.Target, f.Proposal = RungApprove, proposeDeleteStuck(deps, ds, stuckNames)
+				f.Target, f.Proposal = RungApprove, proposeDeleteStuck(deps, ds, stuckNames, stuckIDs)
 			}
 			if rolled && unscheduled > 0 {
 				f.Details = append(f.Details, fmt.Sprintf("%d node(s) have no pod at all: check taints, tolerations and node selectors", unscheduled))
@@ -275,6 +278,7 @@ func CheckCronJobMissed(ctx context.Context, deps *Deps) {
 			}
 			for _, ev := range listObjectEvents(ctx, deps.Client, ns, cj.Name) {
 				if ev.InvolvedObject.Kind != "CronJob" || ev.InvolvedObject.Name != cj.Name ||
+					(ev.InvolvedObject.UID != "" && ev.InvolvedObject.UID != cj.UID) ||
 					(ev.Reason != "MissSchedule" && ev.Reason != "TooManyMissedTimes") ||
 					now.Sub(eventTime(&ev)) > missedLookback {
 					continue

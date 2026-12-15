@@ -51,19 +51,6 @@ func (m *mockMetrics) QueryVector(_ context.Context, q string) ([]metrics.Sample
 	return m.vector(q)
 }
 
-// mockSlack collects posted messages.
-type mockSlack struct {
-	messages []string
-}
-
-func (m *mockSlack) Post(text string) error {
-	m.messages = append(m.messages, text)
-	return nil
-}
-func (m *mockSlack) Postf(format string, args ...any) error {
-	return m.Post(fmt.Sprintf(format, args...))
-}
-
 // mockSink discards records.
 type mockSink struct{}
 
@@ -71,13 +58,8 @@ func (m *mockSink) Save(_ context.Context, _ string, _ *storage.Record) (string,
 	return "/mock/path", nil
 }
 
-func newTestDeps(t *testing.T, objects ...metav1.Object) (*Deps, *fake.Clientset) {
+func newTestDeps(t *testing.T) (*Deps, *fake.Clientset) {
 	t.Helper()
-	var runtimeObjects []interface{}
-	for _, obj := range objects {
-		runtimeObjects = append(runtimeObjects, obj)
-	}
-
 	kc := fake.NewSimpleClientset()
 	return &Deps{
 		Client:   kc,
@@ -189,7 +171,9 @@ func TestEvaluateAndScale_SkipsHPA(t *testing.T) {
 			},
 		},
 	}
-	kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{})
+	if _, err := kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	// Create HPA targeting this deployment
 	hpa := &autoscalingv2.HorizontalPodAutoscaler{
@@ -201,7 +185,9 @@ func TestEvaluateAndScale_SkipsHPA(t *testing.T) {
 			},
 		},
 	}
-	kc.AutoscalingV2().HorizontalPodAutoscalers("default").Create(context.Background(), hpa, metav1.CreateOptions{})
+	if _, err := kc.AutoscalingV2().HorizontalPodAutoscalers("default").Create(context.Background(), hpa, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	EvaluateAndScale(context.Background(), deps)
 
@@ -227,7 +213,9 @@ func TestEvaluateAndScale_RespectsMaxReplicas(t *testing.T) {
 			},
 		},
 	}
-	kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{})
+	if _, err := kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	EvaluateAndScale(context.Background(), deps)
 
@@ -254,7 +242,9 @@ func TestEvaluateAndScale_ScaleDown(t *testing.T) {
 			},
 		},
 	}
-	kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{})
+	if _, err := kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	EvaluateAndScale(context.Background(), deps)
 
@@ -284,7 +274,9 @@ func TestEvaluateAndScale_CooldownPreventsScaling(t *testing.T) {
 			},
 		},
 	}
-	kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{})
+	if _, err := kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	EvaluateAndScale(context.Background(), deps)
 
@@ -311,7 +303,9 @@ func TestEvaluateAndScale_LowCPU_NoScaleDown_WhenGatesActive(t *testing.T) {
 			},
 		},
 	}
-	kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{})
+	if _, err := kc.AppsV1().Deployments("default").Create(context.Background(), deploy, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	EvaluateAndScale(context.Background(), deps)
 
@@ -413,7 +407,7 @@ func TestEvaluateAndScale_PolicyCooldown(t *testing.T) {
 // refuse through the gate; ISS-081: dry-run says the same.
 func TestPolicyRefusal_GateAndDryRun(t *testing.T) {
 	deps, _ := newTestDeps(t)
-	deps.PolicyBudget = NewPolicyBudget()
+	deps.PolicyBudget = NewPolicyBudget(budgetClient(), "agent")
 	now := testNow
 	deps.Now = func() time.Time { return now }
 	no := false
@@ -441,12 +435,12 @@ func TestPolicyRefusal_GateAndDryRun(t *testing.T) {
 	}
 	other := m("scale_up")
 	other.Labels = map[string]string{"app": "web"}
-	if why := policyRefusal(deps, effectivePolicy(deps, "default", other.Labels), "delete_pod"); why != "" {
+	if why := checkBudget(ctx, deps, effectivePolicy(deps, "default", other.Labels), false); why != "" {
 		t.Fatalf("a workload no policy selects is not limited: %q", why)
 	}
 
 	deps.PolicyBudget = nil
-	if why := policyRefusal(deps, effectivePolicy(deps, "default", apiLabels), "scale_up"); !strings.Contains(why, "no budget tracker") {
+	if why := checkBudget(ctx, deps, effectivePolicy(deps, "default", apiLabels), false); !strings.Contains(why, "no budget tracker") {
 		t.Fatalf("no tracker fails closed: %q", why)
 	}
 
@@ -700,26 +694,6 @@ func TestEffectiveCooldown_ZeroKeepsGlobal(t *testing.T) {
 	if up, down := effectiveCooldown(&set, "2m", "10m"); up != time.Second || down != time.Second {
 		t.Fatalf("cooldown 1s: up %s down %s", up, down)
 	}
-}
-
-// D8: only a policy with a limit spends the budget, and a missing budget
-// is not a panic.
-func TestRecordPolicyAction(t *testing.T) {
-	deps, _ := newTestDeps(t)
-	deps.PolicyBudget = NewPolicyBudget()
-	api := map[string]string{"app": "api"}
-	deps.CRDStore.Update("default", []crd.Policy{crdPolicy("free", func(*crd.Policy) {})})
-	recordPolicyAction(deps, mutation{Namespace: "default", Labels: api})
-	if used := deps.PolicyBudget.Used("default/free", deps.clock()); used != 0 {
-		t.Fatalf("a policy without maxActionsPerHour used %d", used)
-	}
-	deps.CRDStore.Update("default", []crd.Policy{crdPolicy("capped", func(p *crd.Policy) { p.MaxActionsPerHour = 3 })})
-	recordPolicyAction(deps, mutation{Namespace: "default", Labels: api})
-	if used := deps.PolicyBudget.Used("default/capped", deps.clock()); used != 1 {
-		t.Fatalf("a capped policy used %d, want 1", used)
-	}
-	deps.PolicyBudget = nil
-	recordPolicyAction(deps, mutation{Namespace: "default", Labels: api}) // must not panic
 }
 
 func oomPod(ns string) *corev1.Pod {

@@ -38,6 +38,8 @@ type mutation struct {
 	SuccessMsg string // shown when applied, e.g. "deleted pod"
 	SuggestMsg string // shown in suggest mode, e.g. "delete the pod"
 	Apply      func() error
+	// Bind indirect targets only for a new controller proposal, never on reload.
+	bindTarget func(*Deps, *mutation) error
 	ApprovedBy string   // who approved an R3 change (phase 15); empty when none was needed
 	Fix        *fixSpec // the change as data, set on R3 proposals so the approval queue can store it (PLAN-004)
 	// Housekeeping marks cleanup (evicted pods, old failed jobs). It keeps
@@ -70,6 +72,9 @@ func applyMutation(ctx context.Context, deps *Deps, m mutation) (out gateOutcome
 		span.End()
 	}()
 	pol := deps.Policy()
+	if pol.Mode != policy.DryRun {
+		deps.DryRunLog.resetSimulation()
+	}
 	// Outside the fix scope (ADR-002) the change is only described, in every
 	// mode but observe, even where RBAC would allow it. Cluster-scoped
 	// changes (nodes) have no namespace and are governed by mode and guardrails.
@@ -84,30 +89,36 @@ func applyMutation(ctx context.Context, deps *Deps, m mutation) (out gateOutcome
 		auditAction(deps, m.ActionType, m.Namespace, m.Workload, m.Pod, m.Reason, "suggested", m.SuggestMsg)
 		return gateSuggested, fmt.Sprintf("_Suggest_: %s.\n", m.SuggestMsg)
 	case policy.DryRun:
-		msg := SimulateAction(deps, m.Namespace, m.Workload, m.Pod, m.Labels, m.Reason, m.ActionType, m.SuccessMsg)
-		auditAction(deps, m.ActionType, m.Namespace, m.Workload, m.Pod, m.Reason, "simulated", m.SuccessMsg)
+		msg := simulateMutation(ctx, deps, m)
+		auditAction(deps, m.ActionType, m.Namespace, m.Workload, m.Pod, m.Reason, "simulated", msg)
 		return gateSimulated, msg
 	default:
 		return gateSkipped, ""
 	}
 
-	if blocked, why := checkGuardrails(ctx, deps, m); blocked {
+	matched, why := checkGuardrails(ctx, deps, m)
+	if why != "" {
 		klog.Infof("gate: BLOCKED %s %s/%s reason=%s by=%s", m.ActionType, m.Namespace, m.Workload, m.Reason, why)
 		auditAction(deps, m.ActionType, m.Namespace, m.Workload, m.Pod, m.Reason, "blocked", approvalNote(m, why))
 		return gateBlocked, fmt.Sprintf("_Blocked_: %s.\n", why)
 	}
-	// A missing limiter fails closed: no limiter means no budget, not no limit.
-	limiter := deps.Limiter
-	if m.Housekeeping {
-		limiter = deps.HousekeepingLimiter
-	}
-	if limiter == nil || !limiter.Allow() {
+	if !allowAttempt(deps, m) {
 		klog.Infof("gate: RATE LIMITED %s %s/%s reason=%s", m.ActionType, m.Namespace, m.Workload, m.Reason)
 		obs.RateLimitedTotal.Inc()
 		auditAction(deps, m.ActionType, m.Namespace, m.Workload, m.Pod, m.Reason, "blocked", approvalNote(m, "rate limited"))
 		return gateBlocked, "_Action_: rate limited, skipping.\n"
 	}
 
+	// Reserve before dispatch. An ambiguous API error must not free capacity.
+	why = checkBudget(ctx, deps, matched, true)
+	if ctx.Err() != nil {
+		why = "operation cancelled"
+	}
+	if why != "" {
+		klog.Infof("gate: BLOCKED %s %s/%s by=%s", m.ActionType, m.Namespace, m.Workload, why)
+		auditAction(deps, m.ActionType, m.Namespace, m.Workload, m.Pod, m.Reason, "blocked", approvalNote(m, why))
+		return gateBlocked, fmt.Sprintf("_Blocked_: %s.\n", why)
+	}
 	if err := m.Apply(); err != nil {
 		klog.Warningf("gate: %s failed for %s/%s: %v", m.ActionType, m.Namespace, m.Workload, err)
 		obs.HandlerErrorsTotal.WithLabelValues(m.Reason, m.ActionType).Inc()
@@ -116,7 +127,6 @@ func applyMutation(ctx context.Context, deps *Deps, m mutation) (out gateOutcome
 		return gateFailed, fmt.Sprintf("_Action_: %s failed: %v\n", m.ActionType, err)
 	}
 
-	recordPolicyAction(deps, m)
 	klog.Infof("gate: APPLIED %s %s/%s reason=%s", m.ActionType, m.Namespace, m.Workload, m.Reason)
 	obs.ActionsTotal.WithLabelValues(m.ActionType, m.Namespace).Inc()
 	auditAction(deps, m.ActionType, m.Namespace, m.Workload, m.Pod, m.Reason, "success", approvalNote(m, ""))
@@ -157,4 +167,13 @@ func escalateFailedFix(deps *Deps, m mutation, err error) {
 		return
 	}
 	escalate(deps, "FixFailed", m.Namespace, m.Workload, fmt.Sprintf("%s failed for %s (%s): %v", m.ActionType, m.Workload, m.Reason, err))
+}
+
+func allowAttempt(deps *Deps, m mutation) bool {
+	// A missing limiter fails closed: no limiter means no budget, not no limit.
+	limiter := deps.Limiter
+	if m.Housekeeping {
+		limiter = deps.HousekeepingLimiter
+	}
+	return limiter != nil && limiter.Allow()
 }

@@ -2,7 +2,6 @@ package kube
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
 
@@ -124,12 +123,7 @@ func (dt *DeployTracker) hasRevision(ns, name string, rev int64) bool {
 }
 
 func parseDeployRevision(d *appsv1.Deployment) int64 {
-	if d.Annotations == nil {
-		return 0
-	}
-	var rev int64
-	fmt.Sscanf(d.Annotations["deployment.kubernetes.io/revision"], "%d", &rev)
-	return rev
+	return parseRevision(d.Annotations["deployment.kubernetes.io/revision"])
 }
 
 // rolledOutAt is when the Deployment's current revision rolled out: the

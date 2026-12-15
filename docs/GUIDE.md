@@ -113,15 +113,38 @@ Clean up: `kind delete cluster`.
 
 ### Option C: the automated end-to-end test
 
+#### Isolated test clusters
+
+**Use disposable clusters only.** Both runners refuse an existing name and
+use a temporary kubeconfig. The defaults are `auto-agent-e2e` for Helm and
+`auto-agent-raw` for raw manifests. On exit the runner compares the cluster
+CA with the one recorded at creation. If it cannot confirm a match, it
+leaves the cluster alone and reports failure. Avoid concurrent reuse of a
+name because the identity check and deletion are separate operations.
+
+Use `KEEP=1` to retain a newly created cluster for inspection. The temporary
+kubeconfig is still removed. Use `kind export kubeconfig --name NAME --kubeconfig FILE`
+with a new private file to reconnect. Choose a fresh name for the next run.
+Run `sh scripts/test-e2e-cluster.sh` to check ownership without Docker.
+
+From the repository root, give each run a fresh name. The subshell leaves
+your shell's `CLUSTER` setting unchanged.
+
 ```bash
-make e2e
+(
+  set -eu
+  run_id=$(uuidgen | tr '[:upper:]' '[:lower:]')
+  test -n "$run_id"
+  CLUSTER="helm-$run_id" KEEP=0 MODE=dry-run make e2e
+  CLUSTER="raw-$run_id" make e2e-raw
+)
 ```
 
-This creates its own kind cluster, installs the chart in dry-run, breaks a
-pod, and checks that the agent saw it, did not touch it, that the API needs
-the token, that the kubectl panel is scoped, that the pod runs non-root, and
-that no API read was forbidden. It deletes the cluster afterwards
-(`KEEP=1 make e2e` keeps it).
+The Helm run checks that the agent detects a crashing pod without deleting
+it, enforces API and namespace restrictions and preserves approvals through
+leader changes. The raw run checks rollout, secret preservation, leader
+election, forbidden reads and cleanup. Look for `e2e: PASS` and
+`e2e-raw: PASS` in the respective logs.
 
 ---
 
@@ -139,10 +162,23 @@ that no API read was forbidden. It deletes the cluster afterwards
    callbacks come in through it.
 4. Select a verified image built from the same revision as your chart.
    The default tag `1.0.0` predates the safety changes. Check the
-   [image job](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49545769920)
-   for `45be011` or build and publish that revision in your own registry.
+   [published digest and build evidence](../tasks/STATUS.md#validation)
+   for `d944363` or build and publish your matching revision.
    Pin the registry digest in `image.digest`. It overrides `image.tag`.
    If the image job failed, do not assume `latest` contains this revision.
+
+For the shared hourly budget, install the updated chart and an image built
+from the same source. The baseline digest above predates ISS-113. Keep all
+agents in dry-run during the upgrade. Previous in-memory counters cannot be
+imported. Allow a full policy window after the last old writer stops before
+enabling fixes if prior attempts must count toward the cap.
+
+For pushes using the updated workflow, look for the `chart-<commit>`
+artifact on the matching successful Actions run. The packaged chart pins
+both agent containers to the pushed digest. Verify the signature, check
+both rendered image references and use the packaged chart path instead
+of the source directory. Inherited Helm values or an explicit digest
+can override defaults. Check the deployed pod image IDs after rollout.
 
 ### 4.2 Install in dry-run (always start here)
 
@@ -270,9 +306,13 @@ Node remediation is supplied directly to the DaemonSet at startup.
 
 ### 5.2 Guardrails
 
-Each process maintains its own counters. A restart clears them. Concurrent
-actions can pass a policy check before either success is recorded. Treat
-these as local controls when sizing a pilot. See [ISS-113](../tasks/ISSUES.md).
+Rate, circuit breaker and blast radius counters reset on process restart.
+The [shared policy budget](adr/ADR-004-policy-budgets.md) survives leader
+changes and restarts while the agent namespace retains `auto-agent-budgets`.
+The gate reserves a slot before dispatch, including for attempts that fail
+or time out. Keep clocks synchronized. If reservations fail, check the
+ConfigMap and both service accounts' get and patch permissions. Clearing
+the data resets the allowance.
 
 | Value | Default | What it does |
 | --- | --- | --- |
@@ -283,8 +323,10 @@ these as local controls when sizing a pilot. See [ISS-113](../tasks/ISSUES.md).
 
 **Before approval**, compare the live target, labels and desired value with
 the proposal. Reject it if the object has changed or been recreated.
-Stored proposals do not consistently revalidate identity and selectors
-([ISS-115](../tasks/ISSUES.md)).
+The [approval checks](wiki/05-safety.md#reviewing-a-queued-fix) reject
+replaced targets and re-evaluate selectors. If the change is blocked,
+review a fresh proposal. An approved decision with a blocked result
+does not mean the repair ran.
 
 **Approve to fix (R3).** Set `approvals.groups` (for example
 `["slack:U123ABC"]`) and `slack.signingSecret`, and a finding with an R3 fix
@@ -610,15 +652,18 @@ Every field takes effect (ISS-037, 2026-10-08). The first policy whose
 | `scale.allowHPAOverride` | The scaler acts even where an HPA exists. The HPA will set replicas back on its next sync, so use it only while an HPA is being retired |
 | `safety.requireApproval` | Refuses every automated action for these pods. Fixes wait for the initial policy list. For overlapping selectors, policies requiring approval come first, then name in ascending order. Only the first matching policy applies. |
 | `safety.cooldown` | Replaces both scaler cooldowns |
-| `safety.maxActionsPerHour` | Local hourly target for the matching policy, shared by matching workloads in one process |
+| `safety.maxActionsPerHour` | Rolling hour of reserved attempts shared across agents for the matching policy |
 | `escalation.runbookURL` | Added to anomaly alerts |
 | `escalation.slackChannel` | Pod incident messages go to this channel's webhook (`slack.channelWebhooks`); unlisted channels use the default |
 | `escalation.ticketing` | Adds its assignees and labels to tickets; its provider and project are used when the agent has credentials for that provider |
 | `anomalies` | Prometheus z-score rules |
 
-Dry-run checks policy refusals without spending action budgets. The terminal
-command `agent gate` lists relevant namespace policies without choosing a
-workload. Neither predicts cumulative action counts across agents.
+Dry-run copies the live local counters, models successive attempts and
+reads current shared reservations without writing. Each agent simulates
+independently. Restarting or processing an action outside dry-run resets
+its simulation. Cleanup uses its own limiter and bypasses the breaker and
+blast radius. The terminal command `agent gate` lists relevant namespace
+policies without choosing a workload.
 
 ### 8.6 Add a namespace
 

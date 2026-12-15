@@ -14,12 +14,9 @@ RBAC_SETTLE="${RBAC_SETTLE:-90}"
 log() { echo "e2e-raw: $*"; }
 fail() { echo "e2e-raw: FAIL: $*" >&2; exit 1; }
 
-cleanup() { kind delete cluster --name "$CLUSTER" >/dev/null 2>&1 || true; }
-cleanup
-trap cleanup EXIT
-
-log "creating kind cluster $CLUSTER"
-kind create cluster --name "$CLUSTER" --wait 120s >/dev/null
+# shellcheck source=scripts/e2e-cluster.sh
+. "$(dirname "$0")/e2e-cluster.sh"
+create_test_cluster
 
 log "running deployment/deploy.sh against $CTX"
 k() { kubectl --context "$CTX" "$@"; }

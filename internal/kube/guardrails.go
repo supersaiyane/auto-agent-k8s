@@ -3,32 +3,33 @@ package kube
 import (
 	"context"
 
+	"github.com/supersaiyane/auto-agent-k8s/internal/crd"
 	eventsvc "github.com/supersaiyane/auto-agent-k8s/internal/events"
 )
 
-// checkGuardrails runs all safety checks before an action.
-// Returns (blocked bool, reason string).
-func checkGuardrails(ctx context.Context, deps *Deps, m mutation) (bool, string) {
+// checkGuardrails returns the policy selected after initial sync or a refusal.
+func checkGuardrails(ctx context.Context, deps *Deps, m mutation) (*crd.Policy, string) {
 	ns, wl := m.Namespace, m.Workload
 	if ctx.Err() != nil {
-		return true, "operation cancelled"
+		return nil, "operation cancelled"
 	}
 	if !deps.CRDStore.Ready() {
-		return true, "waiting for initial remediation policies"
+		return nil, "waiting for initial remediation policies"
 	}
 	// Quiet hours
 	if deps.QuietHours != nil && deps.QuietHours.IsQuiet() {
-		return true, "quiet hours active: actions suppressed"
+		return nil, "quiet hours active: actions suppressed"
 	}
 
 	// Blast radius (housekeeping has its own budget, ISS-025)
 	if !m.Housekeeping && deps.BlastRadius != nil && !deps.BlastRadius.AllowAction(ns) {
-		return true, "blast radius limit: too many namespaces affected this hour"
+		return nil, "blast radius limit: too many namespaces affected this hour"
 	}
 
 	// CRD per-policy limits (ISS-037)
-	if why := policyRefusal(deps, effectivePolicy(deps, ns, m.Labels), m.ActionType); why != "" {
-		return true, why
+	matched := effectivePolicy(deps, ns, m.Labels)
+	if why := staticRefusal(matched, m.ActionType); why != "" {
+		return nil, why
 	}
 
 	// Circuit breaker
@@ -36,10 +37,10 @@ func checkGuardrails(ctx context.Context, deps *Deps, m mutation) (bool, string)
 		if deps.AlertManager != nil {
 			deps.AlertManager.FireCircuitBreaker(ctx, ns, wl)
 		}
-		return true, "circuit breaker tripped: too many actions on this workload"
+		return nil, "circuit breaker tripped: too many actions on this workload"
 	}
 
-	return false, ""
+	return matched, ""
 }
 
 // auditAction records an action to the persistent audit log.

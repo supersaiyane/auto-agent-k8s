@@ -23,6 +23,8 @@ own settings and approval records. The default fix scope is empty.
 > [PR #23](https://github.com/supersaiyane/auto-agent-k8s/pull/23) is on
 > `master` at `45be011`. To use these changes, pair the updated chart with
 > an image built from that commit or a later revision containing it.
+> For the local budget and approval changes, use a matching new build. The
+> updated workflow packages a chart with the signed image digest after push.
 > [Check the image and any cordoned nodes before upgrading](docs/GUIDE.md#45-upgrade-and-uninstall).
 
 ## What the agent can change
@@ -34,10 +36,12 @@ own settings and approval records. The default fix scope is empty.
 | Cordon or uncordon a node | Off | Also set `agent.nodeRemediation=true` through Helm. A cordon affects scheduling across namespaces |
 | Evict pods under node pressure | Off | Enable node remediation. Evictions require a cordoned node and an eligible pod in the fix scope |
 
-**Before unattended operation**, account for two open issues. Action limits
-are local to each process and reset on restart ([ISS-113](tasks/ISSUES.md)).
-A queued approval can outlive the resource state it describes
-([ISS-115](tasks/ISSUES.md)). Check the live object before approving a fix.
+**Before unattended operation**, verify [shared policy budgets](docs/adr/ADR-004-policy-budgets.md)
+with the matching chart and image. Local rate, breaker and blast radius
+counters reset on restart.
+The approval gate rechecks resource identity, current labels and action
+preconditions. [Check the upgrade notes](docs/wiki/05-safety.md#reviewing-a-queued-fix)
+before switching versions. Older pending items cannot prove identity.
 
 ## Start here
 
@@ -118,12 +122,17 @@ token the API returns 503. Keep node remediation disabled during the pilot.
 
 ## Develop
 
+**Use disposable kind clusters only.** Both E2E targets require a fresh
+cluster name and use a temporary kubeconfig. Follow [isolated test clusters](docs/GUIDE.md#isolated-test-clusters)
+before running them.
+
 ```bash
 make tools      # pinned golangci-lint, govulncheck and gremlins into bin/tools
 make verify     # build, vet, race tests, coverage gate, lint, govulncheck,
                 # writing check, helm lint, generated manifests in sync
 make e2e        # dashboard in headless Chrome, then a kind cluster: dry-run
                 # leaves pods alone, API needs a token, scopes hold, non-root
+make e2e-raw    # raw deployment, secret preservation and teardown on disposable kind
 make mutation   # mutation testing of the gate, guardrails, approvals,
                 # redaction and rate limiting
 make lint-shell # shellcheck over the scripts (install it: brew install shellcheck)
@@ -131,8 +140,8 @@ make lint-shell # shellcheck over the scripts (install it: brew install shellche
 
 Project rules (definition of done, constraints) are in [CLAUDE.md](CLAUDE.md).
 How each body of work was built is in [docs/plans/](docs/plans/), progress is
-in [tasks/STATUS.md](tasks/STATUS.md) and every finding is in
-[tasks/ISSUES.md](tasks/ISSUES.md).
+in [tasks/STATUS.md](tasks/STATUS.md) and [the findings tracker](tasks/ISSUES.md) lists
+open work, acceptance tests, fixed issues and decisions.
 
 ## Features
 
@@ -177,15 +186,15 @@ leader change does not lose it (ADR-003).
 
 | Feature | Status |
 | --- | --- |
-| Modes: observe, suggest, dry-run, fix | Working; dry-run is the default |
+| Modes: observe, suggest, dry-run, fix | Dry-run defaults to local simulations that model cumulative limits without reserving live capacity |
 | Single gate for remediation | Working; enforced by a source-parsing test |
 | Watch scope and fix scope (ADR-002) | Workload scope and dashboard selection. Node cordoning is cluster-scoped |
-| Guardrails: quiet hours, blast radius, circuit breaker, CRD policies | Configurable per process. Cleanup has separate limits |
+| Guardrails: quiet hours, blast radius, circuit breaker, CRD policies | Matched hourly policy limits share a ConfigMap. Cleanup has a separate local limiter |
 | Rate limiters (fixes and housekeeping) | Working; fail closed if missing |
 | Deduplication | Working |
 | Dry-run log of simulated actions | Working; does not spend the real budget |
 | One actor per node, leader-only cluster loops | Working |
-| Conflict-safe writes | Merge patches and selected retries. Pending approvals can become stale |
+| Conflict-safe writes | Approved patches carry the live resource version. Approved pod deletions require matching UID and version. |
 | Policy and config hot reload | Working, including switching to dry-run |
 
 ### Security
@@ -232,7 +241,7 @@ leader change does not lose it (ADR-003).
 | [PR #23 verification](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49542446095) | Passed race tests, lint, dependency scan, Helm checks, dashboard tests and kind end-to-end tests |
 | Statement coverage in that run | 95.0% excluding the HTTP test helper, 94.7% overall. The [coverage script](scripts/coverage-check.sh) enforces package and strict-function floors |
 | Mutation testing in that run | All 172 mutations detected across the selected packages and functions |
-| [Image workflow](.github/workflows/ci.yaml) | Eligible branch and tag pushes run a separate image job after verification, end-to-end and mutation tests. Check its result for publication and signing |
+| [Image workflow](.github/workflows/ci.yaml) | Eligible branch and tag pushes run a separate image job after verification, Helm and raw deployment tests and mutation tests. Check its result for publication and signing |
 
 ## Upcoming features
 

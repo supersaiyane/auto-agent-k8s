@@ -96,9 +96,18 @@ handleCrashLoop() / handleOOM() / etc.
     └── event recorder
 ```
 
-When all handler slots are occupied, the watcher drops the incoming event.
-See [ISS-118](../../tasks/ISSUES.md). The diagram shows the paths available
-to handlers. The selected path depends on the incident and configured integrations.
+The [watcher queue](../../internal/kube/watch_queue.go) coalesces updates
+by object key. Workers read the latest cached state before deduplication.
+Under pressure, pod updates trigger a coalesced cache rescan. Rescans wait
+for queue space outside the informer callback. The local node key remains
+eligible during pod saturation. A resolved or deleted pod can disappear
+before reconciliation. The queue is in memory and does not retain an
+event history.
+
+Monitor `auto_agent_watcher_overflow_total` for deferred updates and
+`auto_agent_watcher_retries_total` for keys resubmitted during rescans.
+These counters measure different units. The event forwarding buffer has
+its own `auto_agent_events_dropped_total` counter.
 
 ## Leader vs Per-Node
 
@@ -136,7 +145,8 @@ Cancellation cannot undo a request already accepted by Kubernetes.
 
 | File | Contents | Survives restart |
 |------|----------|-----------------|
-| Process memory | Policy and rate-limit counters | No |
+| Process memory | Local rate, breaker and blast radius counters | No |
+| `auto-agent-budgets` ConfigMap | Hourly policy reservations | Yes, while retained |
 | `/var/log/auto-agent/events.jsonl` | Dashboard events (JSONL, loaded on startup) | Depends on volume and node placement |
 | `/var/log/auto-agent/audit.jsonl` | Action audit log (action, result, mode) | Yes |
 | `auto-agent-approvals` ConfigMap | Queued proposals and decisions | Yes, while the ConfigMap exists |

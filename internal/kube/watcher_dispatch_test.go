@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -191,36 +190,6 @@ func TestHandlePodUpdate_AlertsAlertmanager(t *testing.T) {
 	handlePodUpdate(context.Background(), h.deps, pod, pod)
 	if posts.Load() == 0 {
 		t.Fatal("an incident is sent to Alertmanager when one is configured")
-	}
-}
-
-func TestRunHandler_FullPoolDropsTheEvent(t *testing.T) {
-	deps := &Deps{handlerSlots: make(chan struct{}, 1), inflight: &sync.WaitGroup{}}
-	deps.handlerSlots <- struct{}{} // the pool is full
-	ran := false
-	runHandler(context.Background(), deps, func(context.Context) { ran = true })
-	if ran {
-		t.Fatal("with no free slot the event is dropped, not run")
-	}
-
-	<-deps.handlerSlots
-	done := make(chan struct{})
-	runHandler(context.Background(), deps, func(ctx context.Context) {
-		if _, ok := ctx.Deadline(); !ok {
-			t.Error("a handler runs with a deadline")
-		}
-		close(done)
-	})
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("a handler with a free slot must run")
-	}
-	deps.inflight.Wait() // shutdown waits for it, then the slot is free again
-	select {
-	case deps.handlerSlots <- struct{}{}:
-	default:
-		t.Fatal("the slot must be released when the handler ends")
 	}
 }
 

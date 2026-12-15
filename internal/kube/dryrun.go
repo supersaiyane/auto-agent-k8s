@@ -1,6 +1,7 @@
 package kube
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ type DryRunLog struct {
 	mu      sync.Mutex
 	entries []DryRunEntry
 	maxLen  int
+	session *simulation
 }
 
 type DryRunEntry struct {
@@ -63,26 +65,16 @@ func (d *DryRunLog) Recent(n int) []DryRunEntry {
 // SimulateAction records what would happen without executing it.
 // Returns the message string describing the simulated action.
 func SimulateAction(deps *Deps, ns, wl, pod string, labels map[string]string, reason, actionType, description string) string {
+	return simulateMutation(context.Background(), deps, mutation{Namespace: ns, Workload: wl, Pod: pod, Labels: labels, Reason: reason, ActionType: actionType, SuccessMsg: description})
+}
+
+func simulateMutation(ctx context.Context, deps *Deps, m mutation) string {
 	if deps.DryRunLog == nil {
 		return ""
 	}
-
-	// Check if guardrails would block
-	blocked := ""
-	if !deps.CRDStore.Ready() {
-		blocked = "waiting for initial remediation policies"
-	} else if deps.QuietHours != nil && deps.QuietHours.IsQuiet() {
-		blocked = "quiet hours"
-	} else if deps.BlastRadius != nil && !deps.BlastRadius.WouldAllow(ns) {
-		blocked = "blast radius"
-	} else {
-		if why := policyRefusal(deps, effectivePolicy(deps, ns, labels), actionType); why != "" {
-			blocked = why // the same answer the gate gives in fix mode (ISS-081)
-		} else if deps.Breaker != nil && deps.Breaker.IsTripped(ns, wl) {
-			blocked = "circuit breaker"
-		}
-	}
-
+	ns, wl, pod := m.Namespace, m.Workload, m.Pod
+	reason, actionType, description := m.Reason, m.ActionType, m.SuccessMsg
+	blocked := deps.DryRunLog.simulationFor(deps).decide(ctx, deps, m)
 	entry := DryRunEntry{
 		Namespace: ns,
 		Workload:  wl,

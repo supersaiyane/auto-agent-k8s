@@ -100,3 +100,11 @@ data:
   IMAGE_MIRROR_ENABLED: "false"
   IMAGE_MIRROR_PREFIX: "registry.internal/"
   IMAGE_MIRROR_ALLOWLIST: ""
+---
+# Source: auto-agent/templates/configmap.yaml
+# Runtime entries belong to the agents. Do not render data on upgrades.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auto-agent-budgets
+  namespace: auto-agent

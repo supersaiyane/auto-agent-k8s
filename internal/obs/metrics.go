@@ -70,6 +70,13 @@ var (
 		[]string{"namespace"},
 	)
 
+	WatcherOverflowTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "auto_agent_watcher_overflow_total", Help: "Pod updates deferred because the watcher queue reached its limit",
+	})
+	WatcherRetriesTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "auto_agent_watcher_retries_total", Help: "Pod keys submitted for reconciliation during overflow rescans",
+	})
+
 	// EventsDroppedTotal counts events a node agent dropped because its
 	// forward buffer was full while the controller was unreachable (ADR-001).
 	EventsDroppedTotal = prometheus.NewCounter(
@@ -107,7 +114,7 @@ var (
 // all lists every collector; init registers them and a test checks their labels.
 func all() []prometheus.Collector {
 	return []prometheus.Collector{ActionsTotal, IncidentsTotal, DedupSkippedTotal, RateLimitedTotal, LLMRequestsTotal,
-		HandlerErrorsTotal, EvictionsBlockedTotal, EventsDroppedTotal, APIErrorsTotal, ScalingDecisionsTotal,
+		HandlerErrorsTotal, EvictionsBlockedTotal, WatcherOverflowTotal, WatcherRetriesTotal, EventsDroppedTotal, APIErrorsTotal, ScalingDecisionsTotal,
 		AnomaliesDetectedTotal, InfoGauge}
 }
 

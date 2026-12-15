@@ -251,7 +251,7 @@ func TestApprovalStore_SizeBounded(t *testing.T) {
 
 func TestWriteAgentSetting_OnlyTheAgentsOwnConfigMaps(t *testing.T) {
 	ran := 0
-	for _, name := range []string{ApprovalsConfigMap, "auto-agent-scope"} {
+	for _, name := range []string{ApprovalsConfigMap, "auto-agent-scope", budgetConfigMap} {
 		if err := writeAgentSetting(name, func() error { ran++; return nil }); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -259,7 +259,7 @@ func TestWriteAgentSetting_OnlyTheAgentsOwnConfigMaps(t *testing.T) {
 	if err := writeAgentSetting("kube-proxy", func() error { ran++; return nil }); !errors.Is(err, errNotAgentSetting) {
 		t.Fatalf("any other name must be refused, got %v", err)
 	}
-	if ran != 2 {
+	if ran != 3 {
 		t.Fatalf("a refused write must not run, ran %d", ran)
 	}
 }
@@ -278,7 +278,7 @@ func TestBuildFix_EveryActionSurvivesStorage(t *testing.T) {
 		t.Fatalf("cpu proposal: %v %v", cpuFix, err)
 	}
 	for _, m := range []*mutation{proposeHPAMax(h.deps, testHPA(), "deployment/web", 6), proposeResume(h.deps, paused),
-		proposeExpandPVC(h.deps, "default", "data", 12), proposeDeleteStuck(h.deps, ds, []string{"agent-x"}),
+		proposeExpandPVC(h.deps, &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "data"}}, 12), proposeDeleteStuck(h.deps, ds, []string{"agent-x"}, nil),
 		proposeRunNow(h.deps, cj, testNow), cpuFix} {
 		raw, err := json.Marshal(m.Fix)
 		if err != nil {
@@ -305,24 +305,24 @@ func TestBuildFix_EveryActionSurvivesStorage(t *testing.T) {
 	}
 }
 
-func TestRunNow_UsesTheCronJobAsItIsAtApproval(t *testing.T) {
-	cj := &batchv1.CronJob{ObjectMeta: metav1.ObjectMeta{Name: "nightly", Namespace: "default", UID: "u1"},
+func TestRunNow_RefusesAChangedCronJobAtDispatch(t *testing.T) {
+	cj := &batchv1.CronJob{ObjectMeta: metav1.ObjectMeta{Name: "nightly", Namespace: "default", UID: "u1", ResourceVersion: "1"},
 		Spec: batchv1.CronJobSpec{JobTemplate: batchv1.JobTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"v": "1"}}}}}
 	h := newFindingHarness(t, cj)
 	m := proposeRunNow(h.deps, cj, testNow)
 
 	ctx := context.Background()
 	newer := cj.DeepCopy()
+	newer.ResourceVersion = "2"
 	newer.Spec.JobTemplate.Labels = map[string]string{"v": "2"}
 	if _, err := h.deps.Client.BatchV1().CronJobs("default").Update(ctx, newer, metav1.UpdateOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Apply(); err != nil {
-		t.Fatal(err)
+	if err := m.Apply(); !errors.Is(err, ErrApprovalStale) {
+		t.Fatalf("changed template: %v", err)
 	}
-	j, err := h.deps.Client.BatchV1().Jobs("default").Get(ctx, manualJobName("nightly", testNow), metav1.GetOptions{})
-	if err != nil || j.Labels["v"] != "2" {
-		t.Fatalf("the job must use the template at approval time: %v %v", j, err)
+	if jobs, err := h.deps.Client.BatchV1().Jobs("default").List(ctx, metav1.ListOptions{}); err != nil || len(jobs.Items) != 0 {
+		t.Fatal("unexpected job", err)
 	}
 	if err := h.deps.Client.BatchV1().CronJobs("default").Delete(ctx, "nightly", metav1.DeleteOptions{}); err != nil {
 		t.Fatal(err)

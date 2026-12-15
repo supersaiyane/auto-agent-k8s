@@ -2,7 +2,6 @@ package kube
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -23,42 +22,8 @@ const (
 	pendingAfter  = 5 * time.Minute // a scheduled pod Pending this long is reported
 )
 
-// runHandler runs fn in a goroutine, at most maxConcurrentHandlers at a time
-// (the slots live on deps, PLAN-002 9.4). Without slots, which only happens
-// when a test calls a handler directly, fn runs inline.
-func runHandler(parentCtx context.Context, deps *Deps, fn func(ctx context.Context)) {
-	if deps.handlerSlots == nil {
-		ctx, cancel := context.WithTimeout(parentCtx, handlerTimeout)
-		defer cancel()
-		fn(ctx)
-		return
-	}
-	select {
-	case deps.handlerSlots <- struct{}{}:
-	default:
-		klog.V(2).Infof("watcher: handler pool full (%d), dropping event", maxConcurrentHandlers)
-		return
-	}
-	if deps.inflight != nil {
-		deps.inflight.Add(1)
-	}
-	go func() {
-		defer func() {
-			<-deps.handlerSlots
-			if deps.inflight != nil {
-				deps.inflight.Done()
-			}
-		}()
-		ctx, cancel := context.WithTimeout(parentCtx, handlerTimeout)
-		defer cancel()
-		fn(ctx)
-	}()
-}
-
 // StartWatchers initializes pod and node informers with event handlers.
 func StartWatchers(ctx context.Context, deps *Deps) {
-	deps.handlerSlots = make(chan struct{}, maxConcurrentHandlers)
-	deps.inflight = &sync.WaitGroup{}
 	// Pod informer: filter to local node only (NODE_NAME set via downward API)
 	nodeName := deps.NodeName
 	var factory informers.SharedInformerFactory
@@ -76,17 +41,6 @@ func StartWatchers(ctx context.Context, deps *Deps) {
 	}
 
 	podInf := factory.Core().V1().Pods().Informer()
-	podInf.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldPod, okOld := oldObj.(*corev1.Pod)
-			newPod, okNew := newObj.(*corev1.Pod)
-			if !okOld || !okNew {
-				return
-			}
-			handlePodUpdate(ctx, deps, oldPod, newPod)
-		},
-	})
-
 	// Node informer: only this agent's own node, since node actions are taken
 	// only by the agent on that node (ISS-004).
 	if deps.NodeName == "" {
@@ -99,7 +53,19 @@ func StartWatchers(ctx context.Context, deps *Deps) {
 		}),
 	)
 	nodeInf := nodeFactory.Core().V1().Nodes().Informer()
-	nodeInf.AddEventHandler(cache.ResourceEventHandlerFuncs{
+	queue := newWatchQueue(podInf.GetStore(), nodeInf.GetStore(), maxConcurrentHandlers*10)
+	if _, err := podInf.AddEventHandler(cache.ResourceEventHandlerFuncs{
+		UpdateFunc: func(_, newObj interface{}) {
+			if p, ok := newObj.(*corev1.Pod); ok {
+				queue.enqueuePod(p.Namespace + "/" + p.Name)
+			}
+		},
+	}); err != nil {
+		obs.HandlerErrorsTotal.WithLabelValues("watcher", "register_pods").Inc()
+		klog.Errorf("watcher: cannot register pod handler: %v", err)
+		return
+	}
+	if _, err := nodeInf.AddEventHandler(cache.ResourceEventHandlerFuncs{
 		UpdateFunc: func(oldObj, newObj interface{}) {
 			oldNode, okOld := oldObj.(*corev1.Node)
 			newNode, okNew := newObj.(*corev1.Node)
@@ -107,13 +73,15 @@ func StartWatchers(ctx context.Context, deps *Deps) {
 				return
 			}
 			if pressureChanged(oldNode, newNode) {
-				runHandler(ctx, deps, func(hCtx context.Context) {
-					handleNodePressure(hCtx, deps, oldNode, newNode)
-				})
+				queue.keys.Add(newNode.Name)
 			}
 		},
-	})
-
+	}); err != nil {
+		obs.HandlerErrorsTotal.WithLabelValues("watcher", "register_nodes").Inc()
+		klog.Errorf("watcher: cannot register node handler: %v", err)
+		return
+	}
+	queue.start(ctx, deps, maxConcurrentHandlers)
 	factory.Start(ctx.Done())
 	nodeFactory.Start(ctx.Done())
 	factory.WaitForCacheSync(ctx.Done())
@@ -142,9 +110,7 @@ func handlePodUpdate(ctx context.Context, deps *Deps, oldPod, newPod *corev1.Pod
 					obs.DedupSkippedTotal.WithLabelValues("InitContainerFailed").Inc()
 					return
 				}
-				runHandler(ctx, deps, func(hCtx context.Context) {
-					handleInitContainerFailure(hCtx, deps, newPod, ics.Name, r)
-				})
+				handleInitContainerFailure(ctx, deps, newPod, ics.Name, r)
 				return
 			}
 		}
@@ -158,9 +124,7 @@ func handlePodUpdate(ctx context.Context, deps *Deps, oldPod, newPod *corev1.Pod
 				obs.DedupSkippedTotal.WithLabelValues("CrashLoopBackOff").Inc()
 				return
 			}
-			runHandler(ctx, deps, func(hCtx context.Context) {
-				handleCrashLoop(hCtx, deps, newPod, cs.Name)
-			})
+			handleCrashLoop(ctx, deps, newPod, cs.Name)
 			return
 		}
 
@@ -172,9 +136,7 @@ func handlePodUpdate(ctx context.Context, deps *Deps, oldPod, newPod *corev1.Pod
 				obs.DedupSkippedTotal.WithLabelValues("ImagePullBackOff").Inc()
 				return
 			}
-			runHandler(ctx, deps, func(hCtx context.Context) {
-				handleImagePullBackOff(hCtx, deps, newPod, cs.Name)
-			})
+			handleImagePullBackOff(ctx, deps, newPod, cs.Name)
 			return
 		}
 
@@ -186,9 +148,7 @@ func handlePodUpdate(ctx context.Context, deps *Deps, oldPod, newPod *corev1.Pod
 				obs.DedupSkippedTotal.WithLabelValues("OOMKilled").Inc()
 				return
 			}
-			runHandler(ctx, deps, func(hCtx context.Context) {
-				handleOOM(hCtx, deps, newPod, cs.Name)
-			})
+			handleOOM(ctx, deps, newPod, cs.Name)
 			return
 		}
 
@@ -199,9 +159,7 @@ func handlePodUpdate(ctx context.Context, deps *Deps, oldPod, newPod *corev1.Pod
 				obs.DedupSkippedTotal.WithLabelValues("ConfigError").Inc()
 				return
 			}
-			runHandler(ctx, deps, func(hCtx context.Context) {
-				handleConfigError(hCtx, deps, newPod, cs.Name, cs.State.Waiting.Message)
-			})
+			handleConfigError(ctx, deps, newPod, cs.Name, cs.State.Waiting.Message)
 			return
 		}
 
@@ -212,9 +170,7 @@ func handlePodUpdate(ctx context.Context, deps *Deps, oldPod, newPod *corev1.Pod
 				obs.DedupSkippedTotal.WithLabelValues("RestartStorm").Inc()
 				return
 			}
-			runHandler(ctx, deps, func(hCtx context.Context) {
-				handleRestartStorm(hCtx, deps, newPod, cs.Name, cs.RestartCount)
-			})
+			handleRestartStorm(ctx, deps, newPod, cs.Name, cs.RestartCount)
 			return
 		}
 
@@ -226,9 +182,7 @@ func handlePodUpdate(ctx context.Context, deps *Deps, oldPod, newPod *corev1.Pod
 				obs.DedupSkippedTotal.WithLabelValues(reason).Inc()
 				return
 			}
-			runHandler(ctx, deps, func(hCtx context.Context) {
-				handleAdditionalPodIssue(hCtx, deps, newPod, cs.Name, reason, cs.State.Waiting.Message)
-			})
+			handleAdditionalPodIssue(ctx, deps, newPod, cs.Name, reason, cs.State.Waiting.Message)
 			return
 		}
 
@@ -240,9 +194,7 @@ func handlePodUpdate(ctx context.Context, deps *Deps, oldPod, newPod *corev1.Pod
 					obs.DedupSkippedTotal.WithLabelValues("NotReady").Inc()
 					return
 				}
-				runHandler(ctx, deps, func(hCtx context.Context) {
-					handleNotReady(hCtx, deps, newPod, cs.Name)
-				})
+				handleNotReady(ctx, deps, newPod, cs.Name)
 				return
 			}
 		}
@@ -256,9 +208,7 @@ func handlePodUpdate(ctx context.Context, deps *Deps, oldPod, newPod *corev1.Pod
 				obs.DedupSkippedTotal.WithLabelValues("Pending").Inc()
 				return
 			}
-			runHandler(ctx, deps, func(hCtx context.Context) {
-				handlePending(hCtx, deps, newPod)
-			})
+			handlePending(ctx, deps, newPod)
 		}
 	}
 }

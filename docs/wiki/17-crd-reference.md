@@ -60,7 +60,7 @@ Matches pods/deployments with these labels. Use `matchLabels` for exact match. O
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `cooldown` | string | global | Override cooldown between actions |
-| `maxActionsPerHour` | int | unset | Local budget for the matched policy in each agent process. Counters reset on restart. See [limits](05-safety.md#what-the-limits-cover). |
+| `maxActionsPerHour` | int | unset | Shared rolling limit for attempted actions under the matched policy. Failed attempts retain their reservation. See [limits](05-safety.md#what-the-limits-cover). |
 | `requireApproval` | bool | false | Block automated fixes, alert only |
 
 ### anomalies
