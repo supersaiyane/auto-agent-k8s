@@ -54,8 +54,15 @@ func TestEveryDetectorHasATest(t *testing.T) {
 	if len(detectors) == 0 {
 		t.Fatal("found no detectors; the scanner is broken")
 	}
+	index, err := os.ReadFile("../../docs/wiki/23-feature-status.md")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var missing, stale []string
 	for d := range detectors {
+		if !strings.Contains(string(index), "`"+d+"`") {
+			t.Errorf("add %s to the wiki symptom index", d)
+		}
 		switch {
 		case !called[d] && !untestedDetectors[d]:
 			missing = append(missing, d)

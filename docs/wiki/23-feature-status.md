@@ -8,6 +8,57 @@ See the [v1.1.0 status table](../../README.md#implementation-status) and
 [staging criteria](../releases/v1.1.0.md). Incident grouping, OIDC and
 quota increases are [deferred](../plans/README.md#deferred-work).
 
+## Find a feature by symptom
+
+Use your browser's Find command for the reason shown in **Events**, for
+example `ImagePullBackOff`. Start with the affected namespace, workload and
+time. The [reason tables](04-detection.md) describe the signals. Use the
+[runbooks](12-runbooks.md) for investigation and [configuration reference](../CONFIGURATION.md)
+for defaults, ranges and restart requirements.
+
+**Release boundary.** The operational paths below target v1.1.0. The
+numbered menu and [standalone safety tests](../plans/PLAN-008-e2e-safety.md)
+require a newer source checkout. The new reloader tests and approval audit
+changes await live verification. [Incident grouping, personal login and
+automatic quota increases](../plans/README.md#deferred-work) are proposals.
+
+### Diagnose an incident
+
+Checks run automatically for watched resources when their inputs are
+available. Keep the chart's read permissions for both roles. A missing
+metric, expired Event or forbidden read leaves a gap. Inspect the agent
+logs and metric source before interpreting an empty result. The chart
+defaults to dry-run and an empty repair scope. Selecting a namespace on the
+dashboard filters what you see. It does not grant write permissions.
+
+| Symptom and reference | Inspect first | When to stop or escalate | Source checks |
+| --- | --- | --- | --- |
+| [Pod failing, pending or terminating](04-detection.md#pod-level-issues) | Pod status, previous container logs, probe errors, attached volumes and scheduling Events. Node watchers report crashes immediately on an update. | Fix a bad image or configuration before retrying. Leave force deletion to the owner. | Pod informer, `CheckPodStates`, `CheckDeadlineExceeded`, `CheckEphemeralStorageFull` |
+| [Node unhealthy](04-detection.md#node-level-issues) | Node conditions, taints, resource pressure and maintenance records. | Coordinate with the node owner before changing scheduling. Eviction can disrupt unrelated workloads. | `CheckNodeHealth`, `CheckNodeExtended` |
+| [Rollout or replica count stuck](04-detection.md#workload-level-issues) | Compare desired, updated and available replicas. Check pause state, admission messages and the previous revision. | Check migration compatibility before rollback. Never resume an intentional pause without approval. | `CheckStuckRollouts`, `CheckDeploymentPaused`, `CheckReplicaSetFailure`, `CheckStatefulSetStuck`, `CheckDaemonSetMissing` |
+| [Job missed or failed](04-detection.md#workload-level-issues) | Read Job conditions and CronJob history. Look for a missed schedule or deadline. | A rerun can duplicate business work. Confirm idempotency first. | `CheckFailedJobs`, `CheckCronJobMissed` |
+| [Capacity or scaling](04-detection.md#workload-level-issues) | Inspect HPA conditions, namespace quota, CPU throttling and free volume space. Pressure metrics need Prometheus. | Keep the HPA in control. Confirm policy limits and storage expansion support. Quota changes remain manual. | `CheckHPAIssues`, `CheckResourceQuotas`, `CheckResourcePressure` |
+| [Storage or deletion stalled](04-detection.md#storage-issues) | Compare claim, StorageClass, attachments, zone and finalizers. | Ask the storage owner before resizing, removing finalizers or deleting a claim. | `CheckPendingPVCs`, `CheckStorageIssues`, `CheckStuckFinalizers` |
+| [Service unreachable](04-detection.md#networking-issues) | Check labels, endpoints, ports, Ingress backends and NetworkPolicy. | Confirm connectivity from the affected pod. A policy warning alone cannot prove packet loss. | `CheckServiceEndpoints`, `CheckNetworkIssues`, `CheckNetworkPolicyBlocks` |
+| [Pod networking or DNS](../GUIDE.md#89-network-checks) | Check sandbox events and CNI pods. CoreDNS latency and connection tracking need Prometheus. | Avoid broad firewall changes. Compare different nodes and approved probe targets. | `CheckSandboxFailures`, `CheckSystemNetworkPods`, `CheckConntrack`, `CheckCoreDNS` |
+| [Admission, access or TLS](04-detection.md#security-and-configuration) | Look for rejected requests and affected service accounts. Certificate inspection needs explicit Secret access. | Ask the policy owner. Avoid granting cluster admin to silence a denial. | `CheckSecurityIssues`, `CheckWebhookBlocking`, `CheckRBACDenied` |
+| [Eviction denied](05-safety.md#node-safety) | Inspect disruption budgets and replica readiness. | Restore capacity before attempting voluntary disruption. | `CheckDisruptionBudgets` |
+| [Control plane warnings](../CONFIGURATION.md#metrics-source) | Check Prometheus coverage of etcd and API server metrics. | Escalate to the provider if managed control plane metrics are unavailable. | `CheckControlPlane` |
+| [Custom anomaly](17-crd-reference.md) | Check the policy selector, PromQL result and threshold against known healthy traffic. | No matching policy or missing samples cannot establish healthy behavior. | `CheckAnomalies` |
+
+### Choose an operator tool
+
+| Goal | Where to look and what to use | Defaults and limits |
+| --- | --- | --- |
+| Follow an incident over time | [Dashboard tabs](../GUIDE.md#62-tabs) for Events, Deploys, Kubernetes events, Fixes, Charts and Report | A shared token controls access. Check retention and controller history before drawing conclusions from gaps. Deduplication can suppress repeats. |
+| Investigate from the browser | [Terminal](../GUIDE.md#63-the-terminal-tab) and [API](16-api-reference.md) | Read-only command list and watch scope apply. Use a separate approved workflow for changes. |
+| Control repairs | [Settings](../GUIDE.md#64-the-settings-tab-where-the-agent-may-fix), [gate and budgets](05-safety.md), [per-workload policy](../GUIDE.md#85-per-workload-policies-crd) | Check Audit and Dry run before enabling writes. Settings cannot grant missing RBAC. Rate and breaker state can reset on restart. |
+| Review sensitive changes | [Approvals](05-safety.md#reviewing-a-queued-fix) | Disabled without approvers. Verify current target and impact. Dashboard allows rejection, Slack authorizes approval. |
+| Pick up new configuration | [Reloads](../GUIDE.md#87-config-reload) and [Secret opt-in](../GUIDE.md#88-reloading-on-secret-changes) | ConfigMap reload is enabled. Secret watching is off. Plain mounted files can update in place. Argo Rollouts require the CRD at startup. |
+| Understand spending | [Cost and Resources](13-cost-optimization.md) | Estimates use configured prices or provider APIs. Compare with billing before acting. |
+| Route alerts and collect evidence | [Integrations](07-integrations.md), [metrics](18-metrics-alerting.md) and [log retention](../CONFIGURATION.md#logs-audit-and-retention) | External destinations need configuration and authorization. Test with synthetic data. An alert or ticket may leave the cluster even in dry-run. |
+| Check resilience | [Architecture](10-architecture.md), [testing](08-testing.md) and [scaling](14-scaling-production.md) | Leader election coordinates scheduled work. Watcher rescans recover current state. Test your own workload density and failure modes. |
+
 ## Capabilities and prerequisites
 
 | Feature | Proof | Notes |
@@ -17,7 +68,7 @@ quota increases are [deferred](../plans/README.md#deferred-work).
 | **Issue detectors** | Pod handlers in `internal/kube/watcher.go`; leader checks listed in `leaderChecks` (`cmd/auto-agent/run.go`); each audited and tested in `internal/kube/*_audit_test.go` (PLAN-002 phase 12); `TestEveryDetectorHasATest`, `TestEveryLeaderCheckHasATest` | Pod, node, workload, storage, network and security checks, each with its fix-ladder rung |
 | **Pod deletion (fix mode)** | `tryFixAction: SUCCESS` in agent logs | Deletes crashing pods, controller recreates them |
 | **Fix verification** | A fix counts only when the Deployment has fully rolled out (spec observed, every replica updated and ready) and stays healthy for a minute; a failed read is counted (ISS-038). Code: `internal/kube/fixtracker.go`. Tests: `TestAudit_VerifyFixes`, `TestDeploymentRecovered`, `TestVerifyFixes_FlappingAndReadErrors` | Not fixed after 15 minutes |
-| **Dashboard UI (16 tabs, counted 2026-10-08)** | `internal/httpapi/ui/`; `make ui-test` opens every tab | Events, Audit, Dry run, Fixes, Compliance, Deploys, Baselines, K8s events, Charts, Report, Cluster, Nodes, Cost, Resources, Terminal, Settings |
+| **Dashboard UI** | `internal/httpapi/ui/`; `make ui-test` opens every tab | Events, Audit, Dry run, Fixes, Compliance, Deploys, Baselines, K8s events, Charts, Report, Cluster, Nodes, Cost, Resources, Terminal, Settings |
 | **Event persistence** | `internal/events/recorder.go` | History depends on volume retention and controller replication |
 | **Dedup / rate limiter / circuit breaker** | Dedup skipped events visible in logs | Fix scope, dry-run, rate limiter, dedup, circuit breaker, blast radius, quiet hours, CRD approval |
 | **Node pressure remediation** | `internal/kube/nodes.go` | Opt in with `agent.nodeRemediation`. A failed cordon stops eviction. |
