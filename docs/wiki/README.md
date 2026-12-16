@@ -11,6 +11,7 @@ For an existing installation, start with the [upgrade checklist](../GUIDE.md#45-
 2. [Choose an installation](02-quickstart.md) and [practice a failure](08-testing.md#practice-a-failure-safely).
 
 ## Configuration
+[Enable a feature on an installed cluster](24-enable-features.md) with verification and rollback.
 3. [Configuration Reference](03-configuration.md): All settings, modes, env vars
 4. [CRD Reference](17-crd-reference.md): AutoRemediationPolicy per-workload policies
 
