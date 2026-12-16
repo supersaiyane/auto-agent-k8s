@@ -8,7 +8,7 @@
 | --- | --- |
 | Open review findings | 2 verifying |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
-| Roadmap | 27 total, 5 done, 15 pending, 2 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 5 done, 14 pending, 3 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -106,7 +106,7 @@ Link each walkthrough from the wiki index and identify the release it covers.
 | DOC-03 | P1 | Done | Searchable feature index and individual instructions | Map every [feature and detector](../docs/wiki/23-feature-status.md) to a page or section. For each, describe the problem, when to use or avoid it, defaults, dependencies, permissions, affected resources and limitations. Distinguish released, source-only and planned features. 2026-12-16 [symptom index](../docs/wiki/23-feature-status.md#find-a-feature-by-symptom) links verified. TestEveryDetectorHasATest now checks every exported detector against the index. Documentation and detector tests passed. |
 | DOC-04 | P1 | Done | Enable features on an existing cluster | For every configurable feature and integration, show the exact supported Helm values, manifest, policy or dashboard steps. Include example inputs, secret references, how to apply changes, verify results and disable or undo them. Label automatic checks and guided-only actions. 2026-12-16 [operator recipes](../docs/wiki/24-enable-features.md) passed Helm rendering, shell syntax, link and Go documentation checks. External deliveries remain untested. |
 | DOC-05 | P1 | Done | Practice with a disposable workload | Walk through a failing pod, dashboard finding, proposed action and audit evidence. Show how to prove dry-run left the workload unchanged. Cover a denied action, troubleshooting, cleanup and a separate opt-in supervised repair example. Explain which run.sh options need Docker or affect the current cluster. 2026-12-16 [practice guide](../docs/wiki/08-testing.md#practice-a-failure-safely) passed link and syntax checks. Sample inputs confirmed detection of changed UIDs and specs. Live walkthrough under DOC-06. |
-| DOC-06 | P1 | Pending | Validate and maintain the wiki | Test installation and cleanup instructions on fresh disposable clusters. Have a first-time reader complete the dry-run walkthrough unaided. Record versions and results, fix broken links and missing feature entries, and add a documentation check to the release checklist. |
+| DOC-06 | P1 | In progress | Validate and maintain the wiki | Test installation and cleanup instructions on fresh disposable clusters. Have a first-time reader complete the dry-run walkthrough unaided. 2026-12-16: make check-wiki passed. The release checklist now requires clean installs, cleanup evidence and a first-time reader trial. These live checks remain open. |
 
 ## Development roadmap
 

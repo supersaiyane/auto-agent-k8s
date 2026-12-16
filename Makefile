@@ -63,7 +63,7 @@ helm-lint:
 
 # verify is the definition-of-done gate (CLAUDE.md). vuln joined it on
 # 2026-10-07 once govulncheck was clean (ISS-016).
-verify: build vet test coverage-check lint vuln check-writing helm-lint check-manifests
+verify: build vet test coverage-check lint vuln check-writing helm-lint check-manifests check-wiki
 
 # Kept for muscle memory; verify already includes vuln.
 verify-full: verify
@@ -140,3 +140,8 @@ test-reloader:
 
 e2e-reloader: test-reloader
 	sh scripts/e2e-reloader.sh
+
+.PHONY: check-wiki
+check-wiki:
+	python3 -B scripts/check-wiki.py
+	go test -count=1 -run '^Test(Docs_|EveryDetectorHasATest)' ./internal/httpapi ./internal/kube

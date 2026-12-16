@@ -90,3 +90,16 @@ Add a YAML resource to `deployment/test-apps/chaos-full.yaml` that triggers the 
 - [ ] Documentation updated
 - [ ] `go vet ./...` passes
 - [ ] `go test -race ./...` passes
+
+## Documentation release checklist
+
+- Run `make check-wiki` from the root with Python 3, Bash, Helm and Go.
+  Confirm the [feature index](23-feature-status.md) includes each new detector,
+  dependency, permission, default, example, rollback step and release boundary.
+- On fresh disposable clusters run each [install and cleanup path](02-quickstart.md).
+  Save the release, image digest, architecture, tool versions, readiness and
+  remaining resources. Verify dry-run before and after upgrade and rollback.
+- Have a first-time reader follow [the incident lab](08-testing.md#practice-a-failure-safely)
+  unaided. Record confusing steps, expected and actual results and redacted
+  evidence in [DOC-06](../../tasks/ISSUES.md#user-documentation). Correct
+  issues and repeat the affected steps before signing off.
