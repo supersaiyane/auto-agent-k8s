@@ -22,6 +22,8 @@ make e2e-safety CASE=policy
 
 ### Check scaling ownership and audit exports
 
+Both checks passed locally on kind on 2026-12-17. The [tracker](../../tasks/ISSUES.md#open-work) records the log checksum and cleanup.
+
 Run `./run.sh 43` or `make e2e-safety CASE=review` separately from the
 seven default cases. Both checks share one disposable cluster. The chart
 runs in dry-run mode. The Go test runs the production scaling function

@@ -17,6 +17,14 @@ updated values. REL-10 passed synthetic Secret rotation and recovery.
 
 **ISS-129** closed for takeover by an existing standby during a ConfigMap rollout. REL-06 verified one revision per Deployment. Cold replacement and Secret handover were not tested.
 
+**ISS-127 and TEST-10** passed on 2026-12-17. The [option 43 checks](../docs/plans/PLAN-008-e2e-safety.md#check-scaling-ownership-and-audit-exports)
+found the masked synthetic detail in both live exports and local audit JSONL.
+Controller logs contained no marker. Terminal, ticket and notification
+checks used offline fixtures. Historical files were not rewritten or audited.
+
+The [review register](ISSUES.md) has 126 fixes and four decisions. No review
+findings remain open. Staging and CI evidence are tracked separately.
+
 ## Changes since v1.0.0
 
 | Revision | What changed | Operator action |

@@ -6,15 +6,15 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 1 verifying |
-| Resolved findings | 129 total, 125 fixed and 4 closed by decision |
-| Roadmap | 27 total, 7 done, 3 pending, 12 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Open review findings | 0 |
+| Resolved findings | 130 total, 126 fixed and 4 closed by decision |
+| Roadmap | 27 total, 8 done, 3 pending, 11 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
 
-**2026-12-17 option 43.** Disposable kind cluster removed. Log `/tmp/auto-agent-review.log` SHA-256 `06081f9a8e618d65badc4e9361c7eee935801a8bfd683426b15d11e265d8f4b4`.
+**2026-12-17 option 43.** ISS-126 and ISS-127 passed. Disposable kind cluster removed. Log `/tmp/auto-agent-review.log` SHA-256 `06081f9a8e618d65badc4e9361c7eee935801a8bfd683426b15d11e265d8f4b4`.
 
 **2026-12-17 approval rerun.** Full Helm suite passed, including TEST-02, ISS-130, RBAC, TLS and image mirroring. Cluster removed. Log `/tmp/auto-agent-approval-v2.log` SHA-256 `d4f75c1ca97d899279e3f48b0a7ff4b53afc6c5b92a8c3d8aff84ba223e86ae3`.
 
@@ -36,9 +36,7 @@ separate decision.
 
 ### Findings awaiting verification
 
-| ID | Priority and state | Observation | Verification |
-| --- | --- | --- | --- |
-| ISS-127 | P1 VERIFYING | Event history and audit details exposed synthetic credentials. | 2026-12-16: Mask known credential patterns on new events, restore, forwarding and audit writes. Package race tests passed. Verify live exports and review historical files separately. |
+None as of 2026-12-17. The roadmap below tracks remaining work separately.
 
 ## Staging and rollout
 
@@ -69,7 +67,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The new e2e-reloader CI job awaits the planned push. |
 | TEST-08 | P1 | In progress | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. Live storage validation remains open. |
 | TEST-09 | P1 | In progress | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. Live receivers remain unverified. |
-| TEST-10 | P1 | In progress | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 adds a synthetic audit through the controller and checks both exports and logs. Live evidence pending. Raw forensic bundles remain sensitive. |
+| TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |
 | TEST-11 | P1 | In progress | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-16: Local restart, corrupt store and stale identity race tests passed. See GUIDE section 4.5 for recovery. Live version transitions and ledger continuity remain open. |
 | TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Representative load and agreed limits are pending. |
 | TEST-13 | P2 | In progress | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. 2026-12-16: See STATUS platform evidence for both Linux cross-builds and the prior Kubernetes run. Clean installs and image platform verification are pending. |
@@ -154,6 +152,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-127 | P1 (FIXED 2026-12-17) | Event history and audit details exposed synthetic credentials. | Option 43 verified masked new audit records, controller history and dashboard exports, and checked controller logs. Historical files and raw forensic bundles remain sensitive. | TEST-10 |
 | ISS-126 | P1 (FIXED 2026-12-17) | The scaler could act on stale ownership or limits after a slow metrics call. | Option 43 on kind verified blocked audits and unchanged Deployments for HPA scale-up, scale-down and a lowered policy ceiling. HPA creation and Deployment patching remain separate operations. | TEST-05 |
 | ISS-130 | P1 (FIXED 2026-12-17) | Shell assignment reused an already decided approval ID. | Explicit arguments in 60c9bab passed the signed request regression and full Helm run. One original Job, refused replay and stored approver confirmed after failover. | TEST-02 |
 | ISS-125 | P0 (FIXED 2026-12-17) | Out-of-scope approvals returned a generic stale-target reason. | TEST-02 on kind confirmed the denial reason, no revoked Job and exactly one fresh Job after scope restoration. | TEST-02 |
