@@ -20,6 +20,24 @@ make e2e-safety
 make e2e-safety CASE=policy
 ```
 
+### Check scaling ownership and audit exports
+
+Run `./run.sh 43` or `make e2e-safety CASE=review` separately from the
+seven default cases. Both checks share one disposable cluster. The chart
+runs in dry-run mode. The Go test runs the production scaling function
+in fix mode against its own paused Deployments in new test namespaces.
+
+| Check | What must pass |
+| --- | --- |
+| ISS-126 | During controlled CPU sampling, create a real HPA before scale-up and scale-down decisions. In a third case, lower the in-process policy maximum. Each case needs the matching blocked audit and an unchanged Deployment generation, UID and replica count. |
+| ISS-127 | Write a synthetic audit detail through the local JSONL writer and forwarder. Confirm the masked detail in the dashboard audit API and the controller history export. Check controller logs for the marker. |
+
+The CPU inputs are synthetic. This does not measure metrics-server latency
+or guarantee atomicity between a late HPA creation and a Deployment patch.
+The export test covers new records only. Historical files and raw forensic
+bundles still require private review. Look for both subtest passes,
+`safety: PASS review` and successful kind cleanup.
+
 The offline target exercises the real handler with fake Kubernetes clients
 and checks script orchestration with stub commands. It cannot prove cluster
 permissions, informer delivery or forwarding to a controller.

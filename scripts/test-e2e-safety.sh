@@ -21,6 +21,7 @@ case "$*" in
   *'port-forward '*)
     echo 'Forwarding from 127.0.0.1:18761 -> 8080'
     exec sleep 60 ;;
+  *'get namespace review-fixture'*) echo demo-uid ;;
   *'apply -f -') cat >/dev/null ;;
 esac
 STUB
@@ -29,7 +30,7 @@ cat > "$tmp/go" <<'STUB'
 [ "$1 $2 $3 $4 $5" = 'test -c -tags kindsafety -o' ] || exit 1
 cat > "$6" <<'CHECK'
 #!/bin/sh
-if [ "$1" = -test.list ]; then echo TestKindSafetyEvidence; exit 0; fi
+if [ "$1" = -test.list ]; then echo TestKindSafetyEvidence; echo TestKindReview; exit 0; fi
 [ "$SAFETY_PORT" = 18761 ] || exit 1
 echo "check $SAFETY_CASE" >> "$TRACE"
 [ "$SAFETY_CASE" != "$FAIL_CASE" ]
@@ -57,6 +58,12 @@ check corrupt
 check missing" ]
 grep -q 'agent.mode=dry-run' "$TRACE"
 grep -q 'rollout restart ds/auto-agent' "$TRACE"
+[ "$(tail -1 "$TRACE")" = 'delete cluster --name demo' ]
+run_case review none
+[ "$(grep '^check ' "$TRACE")" = "check review" ]
+grep -q 'agent.mode=dry-run' "$TRACE"
+[ "$(tail -1 "$TRACE")" = 'delete cluster --name demo' ]
+if run_case review review; then echo "review failure was masked"; exit 1; fi
 [ "$(tail -1 "$TRACE")" = 'delete cluster --name demo' ]
 run_case repair none
 [ "$(grep '^check ' "$TRACE")" = "check repair" ]

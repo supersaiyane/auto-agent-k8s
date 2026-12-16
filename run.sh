@@ -93,6 +93,7 @@ menu() {
     row 40 Cluster 'Remove the agent and retain policies.' bash deployment/teardown.sh
     row 41 Local 'Check reloader logic without Docker.' make test-reloader
     row 42 kind 'Test workload reloads in disposable kind.' make e2e-reloader
+    row 43 kind 'Check autoscaler ownership and audit redaction.' make e2e-safety CASE=review
 }
 
 show_menu() {

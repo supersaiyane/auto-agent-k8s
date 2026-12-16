@@ -181,6 +181,12 @@ audit and the pod to be absent. This proves deletion, not application
 recovery. In a managed Deployment, verify the replacement becomes ready
 and the service responds. Fix the underlying bug before retrying.
 
+### Check scaling and audit redaction
+
+Use `./run.sh 43` to [test HPA ownership and exported audit data](../plans/PLAN-008-e2e-safety.md#check-scaling-ownership-and-audit-exports)
+on a fresh kind cluster. Look for both ISS-126 and ISS-127 results. The
+runner removes the cluster by default.
+
 ### Choosing a menu command
 
 Run `./run.sh --list` to inspect the current menu. **Local** checks like

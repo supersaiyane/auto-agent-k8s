@@ -150,6 +150,7 @@ artifact on a clean cluster after publication.
 [PLAN-008](docs/plans/PLAN-008-e2e-safety.md) adds independent remediation
 checks. Run `make test-safety` without Docker and `make e2e-safety` on kind.
 To repeat a single live scenario, use `make e2e-safety CASE=policy`.
+Run `./run.sh 43` for the separate scaling and audit export checks.
 
 **Use disposable kind clusters only.** All E2E targets require a fresh
 cluster name and use a temporary kubeconfig. Follow [isolated test clusters](docs/GUIDE.md#isolated-test-clusters)
