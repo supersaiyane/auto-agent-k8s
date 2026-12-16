@@ -137,6 +137,10 @@ token the API returns 503. Keep node remediation disabled during the pilot.
 
 ## Develop
 
+Run [`./run.sh`](run.sh) from the repository root to choose a task by number.
+Use `./run.sh --list` to browse or `./run.sh 1` for safety checks without Docker.
+Choose `0` to quit. Cluster actions ask you to type the current Kubernetes context.
+
 **Run local E2E before pushing** when Docker Desktop is reachable.
 Use `docker info` to check access, then run `make e2e e2e-raw` from the
 repository root. The Helm target includes the dashboard test. GitHub runs the safety suite and
