@@ -159,7 +159,18 @@ func (r *Reloader) reloadTick(ctx context.Context) {
 	now := r.deps.clock()
 	r.mu.Lock()
 	var due []*pendingChange
+	// Let overlapping edits finish debouncing together. A noisy neighbor can
+	// delay a quiet object by at most one additional debounce window.
+	latest := make(map[string]time.Time)
+	for _, p := range r.pending {
+		if p.dueAt.After(latest[p.ns]) {
+			latest[p.ns] = p.dueAt
+		}
+	}
 	for k, p := range r.pending {
+		if now.Before(latest[p.ns]) && now.Before(p.dueAt.Add(r.cfg.Debounce)) {
+			continue
+		}
 		if !now.Before(p.dueAt) {
 			due = append(due, p)
 			delete(r.pending, k)
@@ -176,8 +187,10 @@ func (r *Reloader) reloadTick(ctx context.Context) {
 	r.mu.Lock()
 	waves := append([]*wave(nil), r.waves...)
 	r.mu.Unlock()
-	for _, w := range waves {
-		r.advanceWave(ctx, w)
+	for i, w := range waves {
+		if w != nil {
+			r.advanceWave(ctx, w, waves[i+1:])
+		}
 	}
 	r.mu.Lock()
 	kept := r.waves[:0]
@@ -285,7 +298,7 @@ func (r *Reloader) reloadWorkloads(ctx context.Context, ns string) []reloadable 
 
 // advance moves a wave on: wait for the workload in flight, then restart
 // the next one. A failure stops the wave (A3.1).
-func (r *Reloader) advanceWave(ctx context.Context, w *wave) {
+func (r *Reloader) advanceWave(ctx context.Context, w *wave, later []*wave) {
 	if w.current != nil {
 		done, ok, detail := r.verifyReload(ctx, w)
 		switch {
@@ -301,7 +314,7 @@ func (r *Reloader) advanceWave(ctx context.Context, w *wave) {
 	for len(w.todo) > 0 {
 		next := w.todo[0]
 		w.todo = w.todo[1:]
-		if r.restartForReload(ctx, w, next) {
+		if r.restartForReload(ctx, w, next, later) {
 			return // wait until it is healthy before the next one
 		}
 	}
@@ -332,37 +345,65 @@ func (r *Reloader) failWave(ctx context.Context, w *wave, detail string) {
 
 // restart reloads one workload through the gate; true means the change was
 // applied and the wave waits for it.
-func (r *Reloader) restartForReload(ctx context.Context, w *wave, wl workloadRef) bool {
-	ns, ref := w.change.ns, w.change.ref
+func (r *Reloader) restartForReload(ctx context.Context, w *wave, wl workloadRef, later []*wave) bool {
+	ns := w.change.ns
 	tmpl, ok := r.reloadTemplate(ctx, ns, wl)
 	if !ok {
 		r.recordOutcome(w, wl, "failed", "could not read the workload")
 		return false
 	}
-	use := templateRefs(tmpl.spec)[ref]
-	if use == nil {
-		use = &refUse{AllKeys: true} // named by annotation, not used: hash every key
+	refs := templateRefs(tmpl.spec)
+	annotations := map[string]string{}
+	group := []*wave{}
+	var sources []string
+	include := func(candidate *wave) bool {
+		change := candidate.change
+		use := refs[change.ref]
+		if use == nil {
+			use = &refUse{AllKeys: true}
+		}
+		hash := usedHash(use, change.data)
+		key := reloadAnnotation(change.ref)
+		r.mu.Lock()
+		blocked := r.blocked[r.blockKey(ns, wl, hash)]
+		r.mu.Unlock()
+		switch {
+		case blocked:
+			r.recordOutcome(candidate, wl, "blocked", "this version stalled once and is not applied again")
+			return false
+		case tmpl.tmpl[key] == hash:
+			r.recordOutcome(candidate, wl, "up to date", "already restarted for this version")
+			return false
+		}
+		annotations[key] = hash
+		group = append(group, candidate)
+		sources = append(sources, fmt.Sprintf("%s (keys %s)", change.ref, strings.Join(candidate.rec.Keys, ", ")))
+		return true
 	}
-	hash := usedHash(use, w.change.data)
-	annKey := reloadAnnotation(ref)
-	r.mu.Lock()
-	blocked := r.blocked[r.blockKey(ns, wl, hash)]
-	r.mu.Unlock()
-	switch { // blocked first: a stalled version stays on the template until it is rolled back
-	case blocked:
-		r.recordOutcome(w, wl, "blocked", "this version stalled once and is not applied again")
-		return false
-	case tmpl.tmpl[annKey] == hash:
-		r.recordOutcome(w, wl, "up to date", "already restarted for this version")
+	if !include(w) {
 		return false
 	}
-	keys := strings.Join(w.rec.Keys, ", ")
+	// Combine only consumers at the front of their respective queues. Each
+	// change keeps its own hash and waits for the same rollout to finish.
+	for i, peer := range later {
+		if peer == nil || peer.current != nil || peer.change.ns != ns || len(peer.todo) == 0 || peer.todo[0] != wl {
+			continue
+		}
+		if _, duplicate := annotations[reloadAnnotation(peer.change.ref)]; duplicate {
+			continue
+		}
+		peer.todo = peer.todo[1:]
+		if include(peer) {
+			later[i] = nil // skip verification on the dispatch tick
+		}
+	}
+	source := strings.Join(sources, ", ")
 	outcome, msg := applyMutation(ctx, r.deps, mutation{
 		Namespace: ns, Workload: wl.String(), Labels: tmpl.labels, Reason: "ConfigChanged", ActionType: "config_reload",
-		SuccessMsg: fmt.Sprintf("restarted %s for %s (keys %s)", wl, ref, keys),
-		SuggestMsg: fmt.Sprintf("restart %s for %s (keys %s)", wl, ref, keys),
+		SuccessMsg: fmt.Sprintf("restarted %s for %s", wl, source),
+		SuggestMsg: fmt.Sprintf("restart %s for %s", wl, source),
 		Apply: func() error {
-			patch := mergePatch(templatePatch(wl.Kind, annKey, hash))
+			patch := mergePatch(templatePatch(wl.Kind, annotations))
 			var err error
 			switch wl.Kind {
 			case "Deployment":
@@ -381,17 +422,19 @@ func (r *Reloader) restartForReload(ctx context.Context, w *wave, wl workloadRef
 	})
 	result := map[gateOutcome]string{gateSkipped: "skipped", gateSuggested: "suggested", gateSimulated: "simulated",
 		gateBlocked: "blocked", gateFailed: "failed", gateApplied: "restarted"}[outcome]
-	r.recordOutcome(w, wl, result, strings.TrimSpace(msg))
-	if outcome != gateApplied || wl.Kind == "CronJob" { // a CronJob's next run uses the new config
-		return false
+	wait := outcome == gateApplied && wl.Kind != "CronJob"
+	for _, member := range group {
+		r.recordOutcome(member, wl, result, strings.TrimSpace(msg))
+		if wait {
+			member.current, member.hash, member.startedAt = &wl, annotations[reloadAnnotation(member.change.ref)], r.deps.clock()
+		}
 	}
-	w.current, w.hash, w.startedAt = &wl, hash, r.deps.clock()
-	return true
+	return wait
 }
 
-// templatePatch sets one pod template annotation, which rolls the workload.
-func templatePatch(kind, key, value string) map[string]any {
-	tmpl := map[string]any{"metadata": map[string]any{"annotations": map[string]any{key: value}}}
+// templatePatch applies all due input hashes in a single pod template revision.
+func templatePatch(kind string, annotations map[string]string) map[string]any {
+	tmpl := map[string]any{"metadata": map[string]any{"annotations": annotations}}
 	if kind == "CronJob" {
 		return map[string]any{"spec": map[string]any{"jobTemplate": map[string]any{"spec": map[string]any{"template": tmpl}}}}
 	}

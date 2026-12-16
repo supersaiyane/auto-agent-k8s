@@ -708,7 +708,9 @@ records what it would restart (Reloads tab, Dry run tab).
   updated in place by the kubelet, so it is not restarted; env vars,
   `envFrom` and `subPath` mounts are. Set `always` to restart anyway.
 - **One rollout per burst.** Edits within `reload.debounce` (10s) give one
-  restart.
+  restart per object. Concurrent edits in the namespace can delay dispatch
+  by up to one additional window. When both queues reach the same workload
+  together, one patch carries both hashes. Each source has its own record.
 - **One workload at a time.** The next waits until the previous is healthy.
   If one does not become healthy, the rest are skipped, that version is not
   pushed to it again, a `ConfigReloadFailed` finding is raised, and a

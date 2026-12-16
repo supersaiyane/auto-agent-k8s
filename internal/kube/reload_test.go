@@ -475,3 +475,61 @@ func TestReload_WaitsForOldReplicaToExit(t *testing.T) {
 		t.Fatalf("did not resume after replacement: %v", got)
 	}
 }
+
+func TestReload_SharedInputsOneRollout(t *testing.T) {
+	spec := envSpec("app", "level")
+	spec.Containers[0].Env = append(spec.Containers[0].Env, corev1.EnvVar{Name: "TOKEN", ValueFrom: secKey("db", "token")})
+	cfg := reloadCfg
+	cfg.Secrets = true
+	h := newReloadHarness(t, cfg, deployUsing("api", spec, nil))
+	old := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "db", Namespace: "default"}, Data: map[string][]byte{"token": []byte("before")}}
+	cur := old.DeepCopy()
+	cur.Data["token"] = []byte("after")
+	h.r.secretChanged(old, cur)
+	h.advance(time.Second)
+	h.r.configMapChanged(cmap(map[string]string{"level": "a"}), cmap(map[string]string{"level": "b"}))
+	h.advance(9 * time.Second)
+	h.advance(time.Second)
+	h.advance(time.Second)
+	if len(h.patches()) != 1 {
+		t.Fatalf("want a single patch for two overlapping changes, got %v", h.patches())
+	}
+	d, err := h.kc.AppsV1().Deployments("default").Get(context.Background(), "api", metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ref := range []objRef{{refSecret, "db"}, {refConfigMap, "app"}} {
+		if d.Spec.Template.Annotations[reloadAnnotation(ref)] == "" {
+			t.Fatalf("missing hash for %v", ref)
+		}
+	}
+	if got := h.results(t); got != "deployment/api=restarted deployment/api=healthy deployment/api=restarted deployment/api=healthy" {
+		t.Fatal(got)
+	}
+}
+
+func TestReload_MixedInputsRespectDryRun(t *testing.T) {
+	spec := envSpec("app", "level")
+	spec.Containers[0].Env = append(spec.Containers[0].Env, corev1.EnvVar{Name: "TOKEN", ValueFrom: secKey("db", "token")})
+	h := newReloadHarness(t, reloadCfg, deployUsing("api", spec, nil))
+	h.deps.Policy().Mode = policy.DryRun
+	h.r.configMapChanged(cmap(map[string]string{"level": "a"}), cmap(map[string]string{"level": "b"}))
+	h.r.queueChange("default", objRef{refSecret, "db"}, nil, map[string][]byte{"token": []byte("synthetic")}, nil)
+	h.advance(11 * time.Second)
+	h.advance(time.Second)
+	if len(h.patches()) != 0 || h.results(t) != "deployment/api=simulated deployment/api=simulated" {
+		t.Fatalf("dry run: %v %s", h.patches(), h.results(t))
+	}
+}
+
+func TestReload_DebounceBound(t *testing.T) {
+	h := newReloadHarness(t, reloadCfg, deployUsing("api", envSpec("app", "level"), nil))
+	h.r.configMapChanged(cmap(map[string]string{"level": "a"}), cmap(map[string]string{"level": "b"}))
+	for i := 0; i < 4; i++ {
+		h.r.queueChange("default", objRef{refConfigMap, "busy"}, nil, map[string][]byte{"other": {byte(i)}}, nil)
+		h.advance(5 * time.Second)
+	}
+	if len(h.patches()) != 1 {
+		t.Fatalf("unrelated edits starved the original change: %v", h.patches())
+	}
+}
