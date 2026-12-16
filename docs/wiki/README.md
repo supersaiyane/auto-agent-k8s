@@ -6,7 +6,7 @@ For an existing installation, start with the [upgrade checklist](../GUIDE.md#45-
 
 ## Getting Started
 1. [Overview](01-overview.md): What it is, architecture, feature summary
-2. [Quick Start](02-quickstart.md): Run a local trial
+2. [Choose an installation](02-quickstart.md) and [practice a failure](08-testing.md#practice-a-failure-safely).
 
 ## Configuration
 3. [Configuration Reference](03-configuration.md): All settings, modes, env vars
@@ -26,7 +26,7 @@ For an existing installation, start with the [upgrade checklist](../GUIDE.md#45-
 11. [Integrations](07-integrations.md): Slack, LLM, GitOps, Jira, PagerDuty, Kubecost
 
 ## Operations
-12. [Deployment Guide](09-deployment.md): Standalone, Helm, Docker Compose
+12. [Deployment Guide](09-deployment.md): Raw manifests and deployment script
 13. [Cost Optimization](13-cost-optimization.md): Pricing sources, waste identification
 14. [Scaling for Production](14-scaling-production.md): 100+ nodes, tuning, HA
 15. [Security Hardening](15-security-hardening.md): RBAC, secrets, network policies

@@ -86,23 +86,86 @@ Use `fake.NewSimpleClientset` for K8s API mocking:
 - Excluded annotation
 - Disallowed namespace
 
-## Manual Break-Fix Test
+## Practice a failure safely
+
+Use a fresh [private lab](02-quickstart.md#private-lab) installed with the
+deployment script or manual YAML from the same checkout. Use the same
+Bash shell so the lab kubeconfig stays selected. This exercise targets
+v1.1.0 behavior. It creates a deliberately failing standalone pod in
+`test1`. No Deployment will recreate it after deletion.
+
+### Preview a restart
 
 ```bash
-# Deploy healthy app
-kubectl apply -f deployment/test-apps/app1-payment-service.yaml
-
-# Break it
-kubectl patch deploy api-server -n default --type=json \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","exit 1"]}]'
-
-# Watch agent fix it
-kubectl logs -n auto-agent -l app=auto-agent -f
-
-# Fix the underlying issue
-kubectl patch deploy api-server -n default --type=json \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","sleep infinity"]}]'
-
-# Check dashboard Actions tab for verified fix
-curl -s http://localhost:8080/api/fixes | python3 -m json.tool
+test "$ctx" = "kind-${name:?Use the private lab shell}"
+test "$KUBECONFIG" = "$lab/config"
+test "$(kubectl config current-context)" = "$ctx"
+test "$(kubectl -n auto-agent get cm auto-agent-config -o jsonpath='{.data.AUTO_MODE}')" = dry-run
+kubectl -n test1 run preview-crash --image=busybox:1.36 --restart=Always -- sh -c 'exit 1'
+kubectl -n test1 get pod preview-crash -o json > "$lab/before.json"
+kubectl -n auto-agent port-forward svc/auto-agent 18080:8080 > "$lab/forward.log" 2>&1 &
+forward_pid=$!
 ```
+
+Check `cat "$lab/forward.log"` for a successful local listener before
+signing in. In a private terminal, read the generated demo token below.
+Do not paste it into logs, tickets or chat.
+
+```bash
+kubectl -n auto-agent get secret auto-agent-secrets -o go-template='{{index .data "DASHBOARD_TOKEN" | base64decode}}{{"\n"}}'
+```
+
+Open [the lab dashboard](http://localhost:18080) and select **test1**.
+In **Events**, search for **preview-crash**. Wait for **CrashLoopBackOff**,
+then inspect **Dry run** and **Audit** for the proposed deletion and the
+simulated decision. If you see only a suggestion, inspect the effective
+fix scope. If the image cannot be pulled, inspect the pod events and fix
+registry access. Stop if there is an applied action.
+
+### Prove the pod was left alone
+
+After observing the decision, compare identity and desired configuration.
+Kubernetes can restart a container inside the same pod. Its restart count
+can increase while the pod ID and specification stay unchanged.
+
+```bash
+kubectl -n test1 get pod preview-crash -o json > "$lab/after.json"
+python3 - "$lab/before.json" "$lab/after.json" <<'PY'
+import json, sys
+before, after = [json.load(open(path)) for path in sys.argv[1:]]
+if before["metadata"]["uid"] != after["metadata"]["uid"] or before["spec"] != after["spec"]:
+    raise SystemExit("STOP: pod replaced or modified")
+print("Same pod UID and spec")
+PY
+```
+
+Save the redacted audit result. Sign out, then clean up the fixture and
+the port-forward started by this exercise.
+
+```bash
+kill "$forward_pid"
+kubectl --context "$ctx" -n test1 delete pod preview-crash --wait --timeout=60s
+```
+
+Follow [lab cleanup](02-quickstart.md#upgrade-roll-back-or-remove).
+
+### Compare a refusal with an allowed action
+
+These source-checkout tests each own a fresh kind cluster. See the
+[safety runner](../plans/PLAN-008-e2e-safety.md) for required tools.
+Run `./run.sh 8` to verify that policy blocks deletion. Expect a blocked
+audit and an unchanged pod. A missing finding is a failed check.
+
+For a **separate supervised repair**, select `./run.sh 10` only when
+you intend to allow deletion of the disposable fixture. Expect a success
+audit and the pod to be absent. This proves deletion, not application
+recovery. In a managed Deployment, verify the replacement becomes ready
+and the service responds. Fix the underlying bug before retrying.
+
+### Choosing a menu command
+
+Run `./run.sh --list` to inspect the current menu. **Local** checks like
+`./run.sh 1` need no Docker. **kind** tests create temporary clusters and
+need Docker. **Docker** builds an image. **Cluster** operations use the
+current Kubernetes context and can change or delete resources. Avoid those
+options for this exercise. **Publish** sends an image to a registry.
