@@ -81,7 +81,10 @@ ConfigMap edits against one Deployment in dry-run and fix modes.
 2026-12-16: [run.sh](../run.sh) option 41 (`make test-reloader`) passed offline.
 Option 42 passed six cases on kind. REL-10 failed the recovered pod
 environment check before the evidence scan. REL-05, REL-08 and REL-06
-did not run. CI evidence remains open. See [live cases](../docs/wiki/08-testing.md#reloader-checks).
+did not run. The runner now isolates the separate rollback scan and checks
+the corrected template hash and pod values. Eight offline runner tests and
+Go race checks passed. Retry with `make e2e-reloader CASE=remaining`.
+CI evidence remains open. See [live cases](../docs/wiki/08-testing.md#reloader-checks).
 Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852023132ef77570fb943cf7190ed980`.
 
 | Scenario | Priority | State | Setup | Pass condition |

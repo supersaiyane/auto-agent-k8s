@@ -15,7 +15,19 @@ make e2e-reloader
 ```
 
 See [case names and expected outcomes](../../tasks/ISSUES.md#reloader-e2e-tests).
-The live runner stops at the first failure. Inspect the failing case in
+The default live runner stops at the first failure.
+To retry the four cases left after the first local run, use
+`make e2e-reloader CASE=remaining`. It runs REL-10, REL-05, REL-08 and
+REL-06 in that order. A case failure leaves the command unsuccessful
+while allowing later cases to run. Setup failures still abort the run.
+
+The test chart sets the separate rollback scan interval to one hour to
+isolate reloader behavior. For stalled rollouts, the runner waits for
+a failed reload record and checks the corrected template annotation
+and live environment of each consumer. This does not test automatic
+rollback. Keep the production scan interval unchanged.
+
+Inspect the failing case in
 isolation. A timeout or missing evidence is a failure. Use the default
 cleanup for Secret rotation. The test values are synthetic. The alert
 receiver for REL-10 runs inside the disposable cluster. No external webhook

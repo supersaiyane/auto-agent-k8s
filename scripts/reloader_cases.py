@@ -1,5 +1,6 @@
 """Live checks invoked by e2e-reloader.sh on a private kind cluster."""
 import base64
+import hashlib
 import json
 import os
 import subprocess
@@ -69,6 +70,14 @@ def ready(item):
             and s.get("currentRevision") == s.get("updateRevision"))
 
 
+def check_recovery(item, ref, value):
+    # Match reloadAnnotation and usedHash for the fixture's single referenced key.
+    key = "auto-agent.io/reload-" + hashlib.sha256(ref.encode()).hexdigest()[:10]
+    digest = hashlib.sha256(b"level\0" + value.encode() + b"\0").hexdigest()[:16]
+    annotations = item["spec"]["template"]["metadata"].get("annotations", {})
+    require(annotations.get(key) == digest, "ready revision lacks corrected reload annotation")
+
+
 def check_markers(text):
     for marker in ("demo-initial", "demo-stalled", "demo-recovered"):
         require(marker not in text and base64.b64encode(marker.encode()).decode() not in text,
@@ -135,13 +144,16 @@ class Trial:
                 and not p["metadata"].get("deletionTimestamp")]
         require(bool(pods), "missing consumer")
         for pod in pods:
-            self.k("exec", pod["metadata"]["name"], "--", "sh", "-c",
-                   'test "$' + field + '" = "$1"', "check", expected)
+            try:
+                self.k("exec", pod["metadata"]["name"], "--", "sh", "-c",
+                       'test "$' + field + '" = "$1"', "check", expected)
+            except subprocess.CalledProcessError as exc:
+                raise RuntimeError(f"{name} {field} verification failed (exec status {exc.returncode})") from None
 
     def run(self):
         case = self.scenario
         wait_for(self.leader, "no controller leader")
-        if case == "REL-10":
+        if case in ("REL-05", "REL-10"):
             self.capture_alerts()
         self.k("create", "configmap", self.name, "--from-literal=level=initial", "--from-literal=other=stable")
         self.k("create", "secret", "generic", self.name, "--from-literal=level=demo-initial",
@@ -206,20 +218,33 @@ class Trial:
             return any(c.get("reason") == "ProgressDeadlineExceeded"
                        for c in item["status"].get("conditions", []))
         wait_for(failed, "stalled rollout not detected")
-        time.sleep(4)
+        ref = ("secret/" if secret else "configmap/") + self.name
+        def recorded_failure():
+            records, _ = self.evidence()
+            return any(r["object"] == ref and r["done"] and any(
+                w["workload"] == "deployment/" + name and w["result"] == "failed"
+                for w in r["workloads"]) for r in records)
+        wait_for(recorded_failure, "reloader did not record the stalled consumer", 45)
+        time.sleep(12)
         counts, _ = self.changed()
         require(list(counts[n] for n in self.targets) == ([1] if secret else [1, 1, 0]),
                 "unexpected progress after stall")
         self.start = self.snapshot()
         self.change("demo-recovered" if secret else "recovered", secret=secret)
         wait_for(self.wave, "corrected rollout did not recover", 180)
-        self.verify_env(name, "TOKEN" if secret else "LEVEL",
-                        "demo-recovered" if secret else "recovered")
+        expected = "demo-recovered" if secret else "recovered"
+        recovered = self.snapshot()
+        for target in self.targets:
+            check_recovery(recovered[target], ref, expected)
+            self.verify_env(target, "TOKEN" if secret else "LEVEL", expected)
+        print(self.scenario, "verified recovery revisions", self.changed()[0])
         if secret:
             time.sleep(3)
             self.check_surfaces()
 
     def capture_alerts(self):
+        if self.k("get", "pod/alert-sink", "--ignore-not-found", "-o", "name").strip():
+            return
         # Disposable receiver. The agent sends synthetic notifications only inside kind.
         server = """
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -241,7 +266,7 @@ HTTPServer(('', 8081), Receiver).serve_forever()
                              for c in self.get("pod/alert-sink")["status"].get("conditions", [])),
                  "alert receiver unavailable")
 
-    def check_surfaces(self):
+    def evidence(self):
         read = """
 from urllib.request import Request, urlopen
 for path in ('reloads', 'events?limit=500'):
@@ -250,7 +275,12 @@ for path in ('reloads', 'events?limit=500'):
     print(urlopen(req, timeout=5).read().decode())
 """
         records = self.k("exec", "alert-sink", "--", "python", "-c", read).splitlines()
+        check_markers("".join(records))
         reloads, events = map(json.loads, records)
+        return reloads, events
+
+    def check_surfaces(self):
+        reloads, events = self.evidence()
         outcomes = {w["result"] for r in reloads if r["object"] == "secret/" + self.name
                     for w in r["workloads"] if w["workload"] == "deployment/" + self.name + "-api"}
         require({"failed", "healthy"} <= outcomes, "missing reload failure or recovery evidence")
@@ -261,7 +291,7 @@ for path in ('reloads', 'events?limit=500'):
         logs = self.k("logs", "-l", "app.kubernetes.io/component=controller",
                       "--all-containers", "--tail=-1", ns=AGENT)
         require(bool(logs.strip()), "no controller logs")
-        check_markers(logs + alerts + "".join(records))
+        check_markers(logs + alerts)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,13 @@
 """Offline checks for the reloader evidence and disposable cluster runner."""
 import base64
+import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
-from reloader_cases import check_markers, check_order, fixture, ready, Trial
+from reloader_cases import check_recovery, check_markers, check_order, fixture, ready, Trial
 
 
 class Evidence(unittest.TestCase):
@@ -50,6 +51,35 @@ class Evidence(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     check_markers("prefix " + value + " suffix")
 
+    def test_recovery_rejects_old_or_rolled_back_template(self):
+        item = fixture("rel-10-api", "rel-10", secret=True)
+        metadata = item["spec"]["template"]["metadata"]
+        for annotations in ({}, {"auto-agent.io/reload-c6fdd1577f": "old"}):
+            metadata["annotations"] = annotations
+            with self.assertRaisesRegex(RuntimeError, "corrected reload"):
+                check_recovery(item, "secret/rel-10", "demo-recovered")
+        metadata["annotations"] = {"auto-agent.io/reload-c6fdd1577f": "22095897db614921"}
+        check_recovery(item, "secret/rel-10", "demo-recovered")
+
+    def test_evidence(self):
+        trial = Trial("kind-test", "REL-10")
+        record = {"object": "secret/rel-10", "workloads": [
+            {"workload": "deployment/rel-10-api", "result": r} for r in ("failed", "healthy")]}
+        events = [{"reason": "ConfigReloadFailed", "workload": "deployment/rel-10-api"}]
+        def respond(*args, **kwargs):
+            if args[0] == "exec":
+                return json.dumps([record]) + "\n" + json.dumps(events)
+            return "rel-10-api ConfigReloadFailed"
+        trial.k = respond
+        trial.check_surfaces()
+        events[0]["message"] = "demo-recovered"
+        with self.assertRaisesRegex(RuntimeError, "secret value"):
+            trial.check_surfaces()
+        del events[0]["message"]
+        record["workloads"].pop()
+        with self.assertRaisesRegex(RuntimeError, "missing reload"):
+            trial.check_surfaces()
+
     def test_runner(self):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp, "trace")
@@ -64,7 +94,8 @@ case "${0##*/} $1 $2" in
 esac
 """)
                 stub.chmod(0o755)
-            for case, fail in [("typo", ""), ("REL-04", ""), ("REL-07", ""), ("all", ""), ("all", "REL-01")]:
+            for case, fail in [("typo", ""), ("REL-04", ""), ("REL-07", ""), ("all", ""), ("all", "REL-01"),
+                               ("remaining", ""), ("remaining", "REL-10")]:
                 log.write_text("")
                 result = subprocess.run(["sh", "scripts/e2e-reloader.sh"], capture_output=True,
                                         env=dict(os.environ, PATH=tmp + ":" + os.environ["PATH"],
@@ -80,6 +111,11 @@ esac
                 ran = [s.split()[-1] for s in lines if s.startswith("python3 ")]
                 expected = ["REL-04", "REL-01"] if fail else (
                     [f"REL-{n:02d}" for n in range(1, 11)] if case == "all" else [case])
+                if case == "remaining":
+                    expected = ["REL-10", "REL-05", "REL-08", "REL-06"]
+                    self.assertEqual(ran, expected)
+                    self.assertNotIn(b"PASS REL-10", result.stdout if fail else b"")
+                self.assertIn("loops.jobInterval=1h", log.read_text())
                 self.assertCountEqual(ran, expected)
                 self.assertEqual("reload.secrets=false" in log.read_text(), "REL-04" in expected)
 
