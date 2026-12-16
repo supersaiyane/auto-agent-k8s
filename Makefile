@@ -73,6 +73,7 @@ ui-test:
 	go test -tags browser -count=1 -run TestDashboardInBrowser ./internal/httpapi/
 
 e2e: ui-test
+	python3 -B scripts/test_approval_runner.py
 	sh scripts/e2e-kind.sh
 
 # PLAN-008. Local regression tests need no Docker. The live target owns a fresh kind cluster.

@@ -6,7 +6,7 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 2 verifying, 1 in progress |
+| Open review findings | 3 verifying |
 | Resolved findings | 127 total, 123 fixed and 4 closed by decision |
 | Roadmap | 27 total, 6 done, 3 pending, 13 in progress, 2 awaiting decisions and 3 deferred proposals |
 
@@ -34,7 +34,7 @@ separate decision.
 
 | ID | Priority and state | Observation | Verification |
 | --- | --- | --- | --- |
-| ISS-130 | P1 IN PROGRESS | The Helm runner pressed an already decided ID instead of the original pending approval on macOS sh. | 2026-12-17: Reproduced a function-scoped assignment persisting after return. Require one original Job, replay refusal, stored identity and a complete Helm pass. |
+| ISS-130 | P1 VERIFYING | The Helm runner pressed an already decided ID instead of the original pending approval on macOS sh. | 2026-12-17: The offline signed-request regression reproduced two misdirected presses. Explicit ID arguments fixed both. Approval race checks passed. Require one original Job, replay refusal, stored identity and a complete Helm pass. |
 | ISS-126 | P1 VERIFYING | During metrics collection, a newly created HPA or a reduced policy ceiling could be missed. | 2026-12-16: TestScaleRechecksAfterMetrics reproduced competing writes in both directions and a stale ceiling. All passed after rechecking before the gate. Confirm on kind. HPA creation and a Deployment patch cannot be made atomic across resources. |
 | ISS-127 | P1 VERIFYING | Event history and audit details exposed synthetic credentials. | 2026-12-16: Mask known credential patterns on new events, restore, forwarding and audit writes. Package race tests passed. Verify live exports and review historical files separately. |
 

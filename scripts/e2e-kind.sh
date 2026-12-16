@@ -407,7 +407,8 @@ log "leader moved from $LEADER to $NEW_LEADER; approval $APPROVAL_ID is still pe
 
 # A signed Slack Approve press, exactly as Slack sends it.
 slack_press() {
-	PAYLOAD="{\"type\":\"block_actions\",\"user\":{\"id\":\"$APPROVER_ID\",\"username\":\"e2e\"},\"actions\":[{\"action_id\":\"approve_fix\",\"value\":\"$APPROVAL_ID\"}]}"
+	# Pass the target explicitly. macOS sh retains assignments prefixed to functions.
+	PAYLOAD="{\"type\":\"block_actions\",\"user\":{\"id\":\"$APPROVER_ID\",\"username\":\"e2e\"},\"actions\":[{\"action_id\":\"approve_fix\",\"value\":\"${1:?missing approval ID}\"}]}"
 	BODY="payload=$(printf '%s' "$PAYLOAD" | python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.stdin.read(), safe=""))')"
 	TS=$(date +%s)
 	SIG="v0=$(printf 'v0:%s:%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$SIGNING_SECRET" | sed 's/^.* //')"
@@ -420,7 +421,7 @@ jobs_made() { k -n "$NS_TEST" get jobs --no-headers 2>/dev/null | grep -c '^appr
 SCOPE_URL=http://127.0.0.1:18121/api/scope
 [ "$(put_scope '{"fixNamespaces":[],"confirm":[]}')" = 204 ] || fail "cannot revoke approval scope"
 wait_scope_log "is now [] (dashboard choice: true)" || fail "scope revocation did not converge"
-APPROVAL_ID="$REVOKED_ID" slack_press >/dev/null
+slack_press "$REVOKED_ID" >/dev/null
 curl -fsS -H 'Authorization: Bearer e2e-token' 'http://127.0.0.1:18121/api/events?limit=500&type=audit' |
   python3 -c '
 import json,sys
@@ -430,7 +431,7 @@ sys.exit(0 if any(e.get("workload") == "cronjob/approve-revoked" and
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer e2e-token' -X DELETE "$SCOPE_URL")
 [ "$CODE" = 204 ] || fail "scope restoration failed"
 wait_scope_log "is now [default] (dashboard choice: false)" || fail "scope restoration did not converge"
-APPROVAL_ID="$REVOKED_ID" slack_press >/dev/null
+slack_press "$REVOKED_ID" >/dev/null
 # A pending request from before revocation cannot prove new proposals work.
 create_missed_cron approve-fresh
 deadline=$(( $(date +%s) + 120 ))
@@ -441,16 +442,18 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
  sleep 3
 done
 [ -n "$FRESH_ID" ] && [ "$FRESH_ID" != "$REVOKED_ID" ] || fail "no fresh approval after restoring scope"
-FRESH_RESPONSE=$(APPROVAL_ID="$FRESH_ID" slack_press)
+FRESH_RESPONSE=$(slack_press "$FRESH_ID")
 printf '%s' "$FRESH_RESPONSE" | grep -q 'started job approve-fresh-manual-' || fail "fresh approval did not apply"
-APPROVAL_ID="$FRESH_ID" slack_press >/dev/null
-PRESS=$(slack_press)
+slack_press "$FRESH_ID" >/dev/null
+PRESS=$(slack_press "$APPROVAL_ID")
+printf '%s' "$PRESS" | grep -q 'started job approve-demo-manual-' || fail "original approval did not start the demo Job"
 sleep 3
 FIRST=$(jobs_made)
-REPLAY=$(slack_press)
+REPLAY=$(slack_press "$APPROVAL_ID")
+printf '%s' "$REPLAY" | grep -Fq "Approval $APPROVAL_ID was not applied: approval already decided" || fail "original replay was not refused"
 sleep 3
 SECOND=$(jobs_made)
-STALE_RESPONSE=$(APPROVAL_ID="$STALE_ID" slack_press)
+STALE_RESPONSE=$(slack_press "$STALE_ID")
 echo "$STALE_RESPONSE" | grep -q "approval target changed" || fail "replacement was not refused: $STALE_RESPONSE"
 JOBS=$(k -n "$NS_TEST" get jobs -o name)
 case "$JOBS" in *job.batch/approve-revoked-manual-*) fail "revoked approval created a job" ;; esac
