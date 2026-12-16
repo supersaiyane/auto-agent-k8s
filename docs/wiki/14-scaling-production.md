@@ -59,3 +59,20 @@ Currently single-cluster. For multi-cluster:
 - Deploy auto-agent DaemonSet in each cluster
 - Point all dashboards to a shared Prometheus/Grafana
 - Use separate namespaces/config per cluster
+
+## Representative soak test
+
+Use an isolated dry-run cluster with an empty repair scope. Agree on workload
+density, integration traffic, duration and limits before starting. Record the
+image digest, node sizes and pod distribution so the run can be repeated.
+
+1. Measure idle memory and request rates. Start the workload and record
+   the time and identity of each injected, recoverable fault.
+2. Have two clients update a disposable policy with version checks while
+   faults arrive. Record conflicts, successful retries and the final version.
+3. Sample memory, API throttling and queue delay during load and recovery.
+   Compare injected faults with findings by workload UID and timestamp.
+   Inspect ledger conflicts and verify counters against accepted actions.
+4. Report peak memory, p95 queue delay, throttled requests, unresolved
+   conflicts and missed findings against the agreed limits. Record missing
+   measurements as unknown. Keep the pilot on hold if evidence is incomplete.
