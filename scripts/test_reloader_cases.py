@@ -1,0 +1,88 @@
+"""Offline checks for the reloader evidence and disposable cluster runner."""
+import base64
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from reloader_cases import check_markers, check_order, fixture, ready, Trial
+
+
+class Evidence(unittest.TestCase):
+    def test_order(self):
+        self.assertFalse(check_order("ab", {"a": 1, "b": 0}, {"a": False, "b": True}))
+        self.assertTrue(check_order("ab", {"a": 1, "b": 1}, {"a": True, "b": True}))
+        for counts in ({"a": 2, "b": 0}, {"a": 0, "b": 1}, {"a": 1, "b": 1}):
+            with self.assertRaises(RuntimeError):
+                check_order("ab", counts, {"a": False, "b": True})
+
+    def test_old_available(self):
+        item = {"metadata": {"generation": 2}, "spec": {"replicas": 1},
+                "status": {"replicas": 2, "observedGeneration": 2,
+                           "availableReplicas": 1, "updatedReplicas": 1}}
+        self.assertFalse(ready(item))
+        item["status"]["replicas"] = 1
+        self.assertTrue(ready(item))
+        item["status"]["observedGeneration"] = 1
+        self.assertFalse(ready(item))
+
+    def test_mixed_input_and_failure(self):
+        def container(name):
+            return fixture(name, "test", both=True)["spec"]["template"]["spec"]["containers"][0]
+        self.assertEqual([v["name"] for v in container("mixed")["env"]], ["LEVEL", "TOKEN"])
+        for letter in "abc":
+            command = container("rel-05-" + letter)["readinessProbe"]["exec"]["command"][-1]
+            result = subprocess.run(["sh", "-c", command], env={"LEVEL": "stalled", "TOKEN": "ok"})
+            self.assertEqual(result.returncode, int(letter == "b"))
+
+    def test_unrelated_consumer(self):
+        trial = Trial("kind-test", "REL-03")
+        trial.targets = ["api"]
+        trial.changed = lambda: ({"api": 1, "unrelated": 1}, {"api": True})
+        with self.assertRaisesRegex(RuntimeError, "unrelated"):
+            trial.wave()
+
+    def test_secret_markers(self):
+        check_markers("secret/rel-10 key level")
+        for text in ("demo-initial", "demo-stalled", "demo-recovered"):
+            for value in (text, base64.b64encode(text.encode()).decode()):
+                with self.assertRaises(RuntimeError):
+                    check_markers("prefix " + value + " suffix")
+
+    def test_runner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp, "trace")
+            for command in ("kind", "helm", "docker", "kubectl", "python3"):
+                stub = Path(tmp, command)
+                stub.write_text("""#!/bin/sh
+echo "${0##*/} $*" >> "$TRACE"
+case "${0##*/} $1 $2" in
+  'kind create cluster') echo certificate-authority-data: test > "$KUBECONFIG";;
+  'kind get kubeconfig') echo certificate-authority-data: test;;
+  python3*) [ "$4" != "$FAIL_CASE" ] || exit 9;;
+esac
+""")
+                stub.chmod(0o755)
+            for case, fail in [("typo", ""), ("REL-04", ""), ("REL-07", ""), ("all", ""), ("all", "REL-01")]:
+                log.write_text("")
+                result = subprocess.run(["sh", "scripts/e2e-reloader.sh"], capture_output=True,
+                                        env=dict(os.environ, PATH=tmp + ":" + os.environ["PATH"],
+                                                 TRACE=str(log), CASE=case, FAIL_CASE=fail,
+                                                 KEEP="0", CLUSTER="runner-test"))
+                lines = log.read_text().splitlines()
+                if case == "typo":
+                    self.assertEqual(lines, [])
+                    self.assertNotEqual(result.returncode, 0)
+                    continue
+                self.assertEqual(result.returncode, 9 if fail else 0, result.stderr)
+                self.assertEqual(lines[-1], "kind delete cluster --name runner-test")
+                ran = [s.split()[-1] for s in lines if s.startswith("python3 ")]
+                expected = ["REL-04", "REL-01"] if fail else (
+                    [f"REL-{n:02d}" for n in range(1, 11)] if case == "all" else [case])
+                self.assertCountEqual(ran, expected)
+                self.assertEqual("reload.secrets=false" in log.read_text(), "REL-04" in expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

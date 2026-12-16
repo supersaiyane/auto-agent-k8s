@@ -1,5 +1,26 @@
 # Testing Guide
 
+## Reloader checks
+
+From the source checkout, run `./run.sh 41` for offline evidence checks,
+cluster ownership tests and Go tests with the race detector. Requires Bash,
+Make, Python 3 and the Go toolchain. Use `./run.sh 42` for the live suite.
+This also needs Docker, kind, Helm, kubectl and access to build and test
+images. It enables workload fixes only in a new disposable cluster.
+
+```sh
+make test-reloader
+make e2e-reloader CASE=REL-01
+make e2e-reloader
+```
+
+See [case names and expected outcomes](../../tasks/ISSUES.md#reloader-e2e-tests).
+The live runner stops at the first failure. Inspect the failing case in
+isolation. A timeout or missing evidence is a failure. Use the default
+cleanup for Secret rotation. The test values are synthetic. The alert
+receiver for REL-10 runs inside the disposable cluster. No external webhook
+is needed. The offline suite cannot establish live rollout behavior.
+
 ## Test Applications
 
 ### 3-App Suite (`deployment/test-apps/`)

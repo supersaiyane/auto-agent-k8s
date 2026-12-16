@@ -131,3 +131,12 @@ helm-template:
 
 clean:
 	rm -rf bin/ coverage.out
+
+.PHONY: test-reloader e2e-reloader
+test-reloader:
+	sh scripts/test-e2e-cluster.sh
+	python3 -B scripts/test_reloader_cases.py
+	go test -race -count=1 -run '^Test(Reload|TemplateRefs|ChangeDetection|ShouldReload|VerifyRollout|DetectRollouts)' ./internal/kube
+
+e2e-reloader: test-reloader
+	sh scripts/e2e-reloader.sh

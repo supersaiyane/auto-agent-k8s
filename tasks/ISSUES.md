@@ -8,7 +8,7 @@
 | --- | --- |
 | Open review findings | 1 verifying |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
-| Roadmap | 27 total, 1 done, 21 pending, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 2 done, 19 pending, 1 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -56,7 +56,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-04 | P1 | Pending | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. |
 | TEST-05 | P1 | Pending | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. |
 | TEST-06 | P1 | Pending | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. |
-| TEST-07 | P0 | Pending | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. |
+| TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. |
 | TEST-08 | P1 | Pending | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. |
 | TEST-09 | P1 | Pending | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. |
 | TEST-10 | P1 | Pending | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. |
@@ -71,8 +71,10 @@ Added 2026-12-16. REL-01 through REL-10 are subtasks counted once under
 TEST-07. The existing [Helm test](../scripts/e2e-kind.sh) covers rapid
 ConfigMap edits against one Deployment in dry-run and fix modes.
 
-Add a dedicated `make e2e-reloader` target and a numbered [run.sh](../run.sh)
-option that calls it. Use an isolated kind cluster, synthetic secrets and
+2026-12-16: [run.sh](../run.sh) option 41 (`make test-reloader`) passed offline.
+Option 42 (`make e2e-reloader`) stopped before cluster creation because Docker
+was unavailable. Run [the live cases](../docs/wiki/08-testing.md#reloader-checks)
+before claiming any REL pass. CI evidence requires the later push. Use an isolated kind cluster, synthetic secrets and
 bounded waits. Verify cleanup on success and failure. Record rollout order,
 revision counts and redacted evidence for each case before closing TEST-07.
 

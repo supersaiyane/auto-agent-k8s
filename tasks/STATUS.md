@@ -2,7 +2,7 @@
 
 Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
-[TEST-07](ISSUES.md#reloader-e2e-tests) now includes ten pending reloader scenarios, a dedicated Make target and a menu option.
+[TEST-07](ISSUES.md#reloader-e2e-tests) has a local runner. Offline checks passed on 2026-12-16. Live verification stopped at Docker discovery. No REL case has a live result yet.
 
 [User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
 

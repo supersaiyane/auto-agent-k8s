@@ -91,6 +91,8 @@ menu() {
     row 38 Cluster 'Inject faults on a test cluster only.' bash deployment/test-apps/chaos-test.sh
     row 39 Cluster 'Remove demo workloads.' bash deployment/test-apps/remove-apps.sh
     row 40 Cluster 'Remove the agent and retain policies.' bash deployment/teardown.sh
+    row 41 Local 'Check reloader logic without Docker.' make test-reloader
+    row 42 kind 'Test workload reloads in disposable kind.' make e2e-reloader
 }
 
 show_menu() {
