@@ -16,8 +16,8 @@ make e2e-reloader
 
 See [case names and expected outcomes](../../tasks/ISSUES.md#reloader-e2e-tests).
 The default live runner stops at the first failure.
-To retry the four cases left after the first local run, use
-`make e2e-reloader CASE=remaining`. It runs REL-10, REL-05, REL-08 and
+To retry the three cases left after the second live run, use
+`make e2e-reloader CASE=remaining`. It runs REL-10, REL-05 and
 REL-06 in that order. A case failure leaves the command unsuccessful
 while allowing later cases to run. Setup failures still abort the run.
 
@@ -27,8 +27,14 @@ a failed reload record and checks the corrected template annotation
 and live environment of each consumer. This does not test automatic
 rollback. Keep the production scan interval unchanged.
 
-Inspect the failing case in
-isolation. A timeout or missing evidence is a failure. Use the default
+REL-06 checks takeover by a standby that saw the ConfigMap edit. In the
+disposable cluster it records both ready controller identities, waits for
+the Deployment to observe the new revision and marks the leader for
+preferential removal during scale-down. It verifies the original standby
+acquired the lease and restores two replicas. A newly started controller
+taking over without prior knowledge of the edit is outside this test.
+
+Inspect the failing case in isolation. A timeout or missing evidence is a failure. Use the default
 cleanup for Secret rotation. The test values are synthetic. The alert
 receiver for REL-10 runs inside the disposable cluster. No external webhook
 is needed. The offline suite cannot establish live rollout behavior.

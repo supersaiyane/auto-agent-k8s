@@ -13,6 +13,8 @@ Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 **ISS-128** closed locally after REL-08 confirmed one revision with both
 updated values. **ISS-129** remains open after the REL-06 timeout.
 REL-05 and REL-10 stopped at the same API response parsing step.
+The v3 runner fixes blank-line parsing, checks standby identity and
+retries just these three open cases. A fresh kind run is required.
 
 ## Changes since v1.0.0
 

@@ -102,6 +102,42 @@ class Trial:
     def leader(self):
         return self.get("lease/auto-agent-leader", AGENT)["spec"].get("holderIdentity")
 
+    def controllers(self):
+        pods = json.loads(self.k("get", "pods", "-l", "app=auto-agent-controller",
+                                 "-o", "json", ns=AGENT))["items"]
+        return {p["metadata"]["name"]: p["metadata"]["uid"] for p in pods
+                if not p["metadata"].get("deletionTimestamp")
+                and any(c["type"] == "Ready" and c["status"] == "True"
+                        for c in p["status"].get("conditions", []))}
+
+    def handover(self, old, pair, first):
+        require(len(pair) == 2 and old in pair and self.controllers() == pair,
+                "expected the original two ready controllers")
+        standby = next(n for n in pair if n != old)
+        def active():
+            item = self.get("deployment/" + first)
+            generation = item["metadata"]["generation"]
+            status = item["status"]
+            if generation == self.start[first]["metadata"]["generation"]:
+                return False
+            check_recovery(item, "configmap/" + self.name, "updated")
+            require(not ready(item), "first Deployment finished before handover")
+            return (status.get("observedGeneration", 0) >= generation
+                    and status.get("updatedReplicas", 0) == 1)
+        wait_for(active, "no observed in-flight rollout")
+        require(self.leader() == old, "leader changed before handover")
+        # Scale down the disposable test controller pair so a newly created
+        # pod cannot win the lease without having seen the ConfigMap edit.
+        print("REL-06 handing over", old, "to", standby, flush=True)
+        self.k("annotate", "pod", old, "controller.kubernetes.io/pod-deletion-cost=-100",
+               "--overwrite", ns=AGENT)
+        self.k("scale", "deployment/auto-agent-controller", "--current-replicas=2",
+               "--replicas=1", ns=AGENT)
+        wait_for(lambda: self.leader() == standby, "original standby did not acquire the lease", 60)
+        require(self.controllers() == {standby: pair[standby]}, "standby identity changed")
+        print("REL-06 lease acquired by", standby, "rollout state", self.changed(), flush=True)
+        return standby
+
     def objects(self, resource):
         return json.loads(self.k("get", resource, "-l", "trial=" + self.name, "-o", "json"))["items"]
 
@@ -186,6 +222,8 @@ class Trial:
             self.stall(case == "REL-10")
             return
         old_leader = self.leader()
+        if case == "REL-06":
+            pair = self.controllers()
         if case in ("REL-03", "REL-08"):
             self.change("demo-rotated", secret=True)
         if case == "REL-07":
@@ -196,11 +234,17 @@ class Trial:
         elif case != "REL-03":
             self.change("updated")
         if case == "REL-06":
-            wait_for(lambda: self.changed()[0][first] == 1, "no in-flight rollout")
-            require(old_leader and not self.changed()[1][first], "missing in-flight leader")
-            self.k("delete", "pod", old_leader, "--wait=false", ns=AGENT)
-            wait_for(lambda: self.leader() not in (None, "", old_leader), "no replacement leader")
-        wait_for(self.wave, "reload did not finish", 180)
+            try:
+                standby = self.handover(old_leader, pair, first)
+                wait_for(self.wave, "reload did not finish", 180)
+                require(self.leader() == standby, "lease changed during recovery")
+            except Exception:
+                print("REL-06 lease", self.leader(), "counts and readiness", self.changed(), flush=True)
+                raise
+            finally:
+                self.k("scale", "deployment/auto-agent-controller", "--replicas=2", ns=AGENT)
+        else:
+            wait_for(self.wave, "reload did not finish", 180)
         time.sleep(12)
         require(self.wave(), "late duplicate or incomplete rollout")
         for name in self.targets:

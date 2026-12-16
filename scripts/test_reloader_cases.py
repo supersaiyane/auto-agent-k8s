@@ -87,6 +87,28 @@ class Evidence(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 trial.evidence()
 
+    def test_handover(self):
+        from unittest.mock import Mock, patch
+        trial = Trial("kind-test", "REL-06")
+        pair = {"original": "uid-a", "standby": "uid-b"}
+        trial.start = {"api": {"metadata": {"generation": 1}}}
+        trial.get = Mock(return_value={"metadata": {"generation": 2},
+                         "status": {"observedGeneration": 2, "updatedReplicas": 1},
+                         "spec": {"replicas": 1}})
+        trial.k = Mock()
+        trial.controllers = Mock(side_effect=[pair, {"standby": "uid-b"}])
+        trial.leader = Mock(side_effect=["original", "standby"])
+        trial.changed = Mock(return_value=({"api": 1}, {"api": False}))
+        with patch("reloader_cases.check_recovery") as verify:
+            self.assertEqual(trial.handover("original", pair, "api"), "standby")
+            verify.assert_called_once()
+        self.assertIn("--current-replicas=2", trial.k.call_args.args)
+        trial.k.reset_mock()
+        trial.controllers = Mock(return_value={"original": "uid-a", "standby": "new"})
+        with self.assertRaisesRegex(RuntimeError, "original two"):
+            trial.handover("original", pair, "api")
+        trial.k.assert_not_called()
+
     def test_runner(self):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp, "trace")
@@ -119,7 +141,7 @@ esac
                 expected = ["REL-04", "REL-01"] if fail else (
                     [f"REL-{n:02d}" for n in range(1, 11)] if case == "all" else [case])
                 if case == "remaining":
-                    expected = ["REL-10", "REL-05", "REL-08", "REL-06"]
+                    expected = ["REL-10", "REL-05", "REL-06"]
                     self.assertEqual(ran, expected)
                     self.assertNotIn(b"PASS REL-10", result.stdout if fail else b"")
                 self.assertIn("loops.jobInterval=1h", log.read_text())

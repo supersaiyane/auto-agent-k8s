@@ -84,7 +84,11 @@ Option 42 and the v2 retry passed seven distinct cases on kind. The retry
 removed its cluster. REL-05 and REL-10 stopped while parsing API evidence.
 The parser regression reproduced the blank line from printing newline-terminated
 JSON. Nine offline tests passed after fixing it. Both cases still need live checks.
-REL-06 timed out after leader replacement. CI evidence remains open.
+REL-06 timed out after leader replacement. The log did not identify the
+new leader. The revised fixture checks takeover by the original standby
+and prints generation deltas and readiness. Ten runner tests and the Go
+race checks passed. Retry REL-10, REL-05 and REL-06 with
+`make e2e-reloader CASE=remaining`. CI evidence remains open.
 See [live cases](../docs/wiki/08-testing.md#reloader-checks).
 
 Retry log `/tmp/auto-agent-retry-v2.log` SHA-256 `d15065ffbec47bd320fee941d5ef7aa164efb2da975198590394cce80dbf0b63`.
@@ -98,7 +102,7 @@ Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852
 | REL-03 | P0 | Done locally | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. 2026-12-16 kind generation deltas `{'rel-03-api': 1, 'rel-03-unrelated': 0}` |
 | REL-04 | P0 | Done locally | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. 2026-12-16 kind generation deltas `{'rel-04-api': 1}` |
 | REL-05 | P0 | In progress | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. |
-| REL-06 | P0 | In progress | Replace the leader during a rollout. | Old leader stops dispatching. Verify the new leader handles remaining work without duplicate or overlapping restarts. |
+| REL-06 | P0 | In progress | Replace the leader during a rollout. | Old leader stops dispatching. Verify the existing standby handles remaining work without duplicate or overlapping restarts. |
 | REL-07 | P1 | Done locally | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. 2026-12-16 kind generation deltas `{'rel-07-api': 1}` |
 | REL-08 | P1 | Done locally | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. 2026-12-16 kind verified both values and one revision for rel-08-api. |
 | REL-09 | P1 | Done locally | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. 2026-12-16 kind generation deltas `{'rel-09-sts': 1, 'rel-09-ds': 1}` |

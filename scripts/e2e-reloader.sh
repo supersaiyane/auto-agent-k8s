@@ -46,7 +46,7 @@ fi
 install_agent true
 if [ "$selected" = remaining ]; then
   status=0
-  for scenario in REL-10 REL-05 REL-08 REL-06; do
+  for scenario in REL-10 REL-05 REL-06; do
     run_case "$scenario" || { status=$?; log "FAIL $scenario"; }
   done
   exit "$status"
