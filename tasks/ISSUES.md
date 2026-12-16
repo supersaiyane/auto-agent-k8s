@@ -8,7 +8,7 @@
 | --- | --- |
 | Open review findings | 3 verifying |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
-| Roadmap | 27 total, 5 done, 9 pending, 8 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 5 done, 8 pending, 9 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -59,7 +59,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-05 | P1 | In progress | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. |
 | TEST-06 | P1 | In progress | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. 2026-12-16: TestGateFailureRecoveryWindow passed under virtual time through the exact reset boundary. Live recovery remains open. |
 | TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. |
-| TEST-08 | P1 | Pending | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. |
+| TEST-08 | P1 | In progress | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. Live storage validation remains open. |
 | TEST-09 | P1 | Pending | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. |
 | TEST-10 | P1 | Pending | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. |
 | TEST-11 | P1 | Pending | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. |

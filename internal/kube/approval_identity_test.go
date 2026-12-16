@@ -363,3 +363,68 @@ func TestApprovalNewIdentityGetsNewProposal(t *testing.T) {
 		t.Fatal("replacement inherited old approval")
 	}
 }
+
+// TEST-08: check the request actually stored by the API, including refusals.
+func TestExpansionApprovalMatrix(t *testing.T) {
+	for _, tc := range []string{"allowed", "unsupported", "no-class", "stale", "shrink", "rejected"} {
+		t.Run(tc, func(t *testing.T) {
+			ctx := context.Background()
+			class := "lab"
+			allowed := tc != "unsupported"
+			sc := &storagev1.StorageClass{ObjectMeta: metav1.ObjectMeta{Name: class}, AllowVolumeExpansion: &allowed}
+			pvc := &corev1.PersistentVolumeClaim{ObjectMeta: approvalMeta("data")}
+			pvc.Spec.StorageClassName = &class
+			if tc == "no-class" {
+				pvc.Spec.StorageClassName = nil
+			}
+			pvc.Spec.Resources.Requests = corev1.ResourceList{corev1.ResourceStorage: resource.MustParse("10Gi")}
+			h := storedHarness(t, pvc, sc)
+			size := int64(12)
+			if tc == "shrink" {
+				size = 8
+			}
+			id := queuedFix(t, h, proposeExpandPVC(h.deps, pvc, size))
+			claims := h.deps.Client.CoreV1().PersistentVolumeClaims("default")
+			if tc == "stale" {
+				pvc.ResourceVersion = "new-version"
+				if _, err := claims.Update(ctx, pvc, metav1.UpdateOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc == "rejected" {
+				if err := RejectFix(h.deps, id, approver); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := ApproveFix(ctx, h.deps, id, approver)
+			want, patches := "10Gi", 0
+			switch tc {
+			case "allowed":
+				if err != nil {
+					t.Fatal(err)
+				}
+				want, patches = "12Gi", 1
+			case "rejected":
+				if !errors.Is(err, ErrApprovalDecided) {
+					t.Fatalf("rejected request: %v", err)
+				}
+			default:
+				if !errors.Is(err, ErrApprovalStale) {
+					t.Fatalf("expected stale refusal: %v", err)
+				}
+			}
+			current, err := claims.Get(ctx, "data", metav1.GetOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, a := range fakeOf(h).Actions() {
+				if a.GetVerb() == "patch" && a.GetResource().Resource == "persistentvolumeclaims" {
+					patches--
+				}
+			}
+			if patches != 0 || current.Spec.Resources.Requests.Storage().Cmp(resource.MustParse(want)) != 0 {
+				t.Fatalf("unexpected patch count or size: want %s", want)
+			}
+		})
+	}
+}
