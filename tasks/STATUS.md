@@ -368,3 +368,15 @@ Nothing pushed.
 
 - 2026-10-07: review of the repository, findings recorded as ISS-001 to
   ISS-021 in `tasks/ISSUES.md`; project rules adopted in `CLAUDE.md`.
+
+## Platform evidence on 2026-12-16
+
+| Target | Evidence | Limit |
+| --- | --- | --- |
+| Linux AMD64 | v1.1.0 release target. Local Go cross-build produced a static x86-64 executable. | Verify the signed image on the selected staging nodes. |
+| Linux ARM64 | Local Go cross-build produced a static AArch64 executable. | No matching release image or clean install verified. Support remains unconfirmed. |
+| Kubernetes v1.35.0 | [PLAN-008](../docs/plans/PLAN-008-e2e-safety.md#evidence) records seven earlier kind cases. | The node architecture was not recorded here. Repeat with the new cases and record the node platform and image digest. |
+
+For each platform run, record the server version, node OS and architecture,
+chart version and resolved image digest. Confirm a clean install, both roles
+ready and the safety suite passing before expanding the support matrix.

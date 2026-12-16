@@ -8,7 +8,7 @@
 | --- | --- |
 | Open review findings | 4 verifying |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
-| Roadmap | 27 total, 5 done, 4 pending, 13 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 5 done, 3 pending, 14 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -65,7 +65,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-10 | P1 | In progress | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. Live logs and exported evidence still need review. Raw forensic bundles remain sensitive. |
 | TEST-11 | P1 | In progress | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-16: Local restart, corrupt store and stale identity race tests passed. See GUIDE section 4.5 for recovery. Live version transitions and ledger continuity remain open. |
 | TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Representative load and agreed limits are pending. |
-| TEST-13 | P2 | Pending | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. |
+| TEST-13 | P2 | In progress | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. 2026-12-16: See STATUS platform evidence for both Linux cross-builds and the prior Kubernetes run. Clean installs and image platform verification are pending. |
 | TEST-14 | P2 | Decision needed | Review cost and runtime for nightly failure tests and weekly load checks. | Record cadence, owner, evidence retention and alerts or retain manual execution. |
 
 ### Reloader E2E tests
