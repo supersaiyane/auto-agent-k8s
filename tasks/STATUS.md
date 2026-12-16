@@ -12,7 +12,8 @@ Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 **ISS-128** closed locally after REL-08 confirmed one revision with both
 updated values. REL-10 passed synthetic Secret rotation and recovery.
-ISS-126 and ISS-127 passed the offline [scaling and audit checks](../docs/plans/PLAN-008-e2e-safety.md#check-scaling-ownership-and-audit-exports). Option 43 awaits a live run.
+
+**ISS-126 and TEST-05** passed on kind on 2026-12-17. The scaler refused both directions after an HPA appeared and honored a lower maximum after CPU sampling. Each case recorded the expected refusal without changing the Deployment.
 
 **ISS-129** closed for takeover by an existing standby during a ConfigMap rollout. REL-06 verified one revision per Deployment. Cold replacement and Secret handover were not tested.
 

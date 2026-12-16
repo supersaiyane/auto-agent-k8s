@@ -6,13 +6,15 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 2 verifying |
-| Resolved findings | 128 total, 124 fixed and 4 closed by decision |
-| Roadmap | 27 total, 6 done, 3 pending, 13 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Open review findings | 1 verifying |
+| Resolved findings | 129 total, 125 fixed and 4 closed by decision |
+| Roadmap | 27 total, 7 done, 3 pending, 12 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
+
+**2026-12-17 option 43.** Disposable kind cluster removed. Log `/tmp/auto-agent-review.log` SHA-256 `06081f9a8e618d65badc4e9361c7eee935801a8bfd683426b15d11e265d8f4b4`.
 
 **2026-12-17 approval rerun.** Full Helm suite passed, including TEST-02, ISS-130, RBAC, TLS and image mirroring. Cluster removed. Log `/tmp/auto-agent-approval-v2.log` SHA-256 `d4f75c1ca97d899279e3f48b0a7ff4b53afc6c5b92a8c3d8aff84ba223e86ae3`.
 
@@ -22,7 +24,7 @@ Historical findings retain their original evidence. Future work is counted separ
 repair, RBAC, corrupt ledger and missing ledger checks. Both disposable
 clusters were removed. Option 42 results are recorded below.
 
-**Staging starts with STG-01.** Run `./run.sh 43` for ISS-126 and ISS-127 on disposable kind. Keep workload
+**Staging starts with STG-01.** Keep workload
 fixes and node remediation off for the pilot. Production rollout requires a
 separate decision.
 
@@ -36,7 +38,6 @@ separate decision.
 
 | ID | Priority and state | Observation | Verification |
 | --- | --- | --- | --- |
-| ISS-126 | P1 VERIFYING | During metrics collection, a newly created HPA or a reduced policy ceiling could be missed. | 2026-12-16: TestScaleRechecksAfterMetrics reproduced competing writes in both directions and a stale ceiling. All passed after rechecking before the gate. Confirm on kind. HPA creation and a Deployment patch cannot be made atomic across resources. |
 | ISS-127 | P1 VERIFYING | Event history and audit details exposed synthetic credentials. | 2026-12-16: Mask known credential patterns on new events, restore, forwarding and audit writes. Package race tests passed. Verify live exports and review historical files separately. |
 
 ## Staging and rollout
@@ -63,7 +64,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-02 | P0 | Done | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. 2026-12-17: Passed on kind. Revocation was audited, replay created no revoked Job and a new approval created one Job after restoration. The later original approval check failed separately under ISS-130. |
 | TEST-03 | P0 | In progress | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. 2026-12-16: TestApprovalAPILoss and TestBudgetPreviewFailureAndExpiry passed separately. Verify combined failures on kind. |
 | TEST-04 | P1 | In progress | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. Verify live recovery and escalation beyond the dedup window. |
-| TEST-05 | P1 | In progress | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. 2026-12-17: Offline checks passed for both HPA directions and a reduced policy limit. Option 43 awaits live evidence. |
+| TEST-05 | P1 | Done | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. 2026-12-17: Offline checks passed for both HPA directions and a reduced policy limit. All three checks passed with real Kubernetes objects and controlled CPU readings on kind. |
 | TEST-06 | P1 | In progress | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. 2026-12-16: TestGateFailureRecoveryWindow passed under virtual time through the exact reset boundary. Live recovery remains open. |
 | TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The new e2e-reloader CI job awaits the planned push. |
 | TEST-08 | P1 | In progress | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. Live storage validation remains open. |
@@ -153,6 +154,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-126 | P1 (FIXED 2026-12-17) | The scaler could act on stale ownership or limits after a slow metrics call. | Option 43 on kind verified blocked audits and unchanged Deployments for HPA scale-up, scale-down and a lowered policy ceiling. HPA creation and Deployment patching remain separate operations. | TEST-05 |
 | ISS-130 | P1 (FIXED 2026-12-17) | Shell assignment reused an already decided approval ID. | Explicit arguments in 60c9bab passed the signed request regression and full Helm run. One original Job, refused replay and stored approver confirmed after failover. | TEST-02 |
 | ISS-125 | P0 (FIXED 2026-12-17) | Out-of-scope approvals returned a generic stale-target reason. | TEST-02 on kind confirmed the denial reason, no revoked Job and exactly one fresh Job after scope restoration. | TEST-02 |
 | ISS-124 | P0 (FIXED 2026-12-17) | An old replica could let the next Deployment restart before the new one was ready. | The surge regression passed offline. REL-01 and REL-05 passed on kind. The third workload stayed unchanged during the stall. | TEST-07 |
