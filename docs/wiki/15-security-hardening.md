@@ -109,3 +109,8 @@ carry data that must never leave the cluster.
 
 `TestOutboundClientsRedact` in `internal/redact` sends synthetic secrets
 through every client and fails if any reaches the wire.
+
+Dashboard events mask recognized credential patterns when recorded, restored
+and forwarded. New audit details also mask these patterns. Internal records
+retain source IPs for incident review. Existing files are unchanged on disk.
+Review historical records and forensic bundles before sharing them.

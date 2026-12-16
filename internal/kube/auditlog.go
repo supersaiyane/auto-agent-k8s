@@ -11,6 +11,7 @@ import (
 	"k8s.io/klog/v2"
 
 	"github.com/supersaiyane/auto-agent-k8s/internal/obs"
+	"github.com/supersaiyane/auto-agent-k8s/internal/redact"
 )
 
 // AuditEntry represents a single remediation action taken by the agent.
@@ -60,6 +61,8 @@ func NewAuditLog(path string) *AuditLog {
 
 // Record writes an audit entry to the persistent log.
 func (a *AuditLog) Record(entry AuditEntry) {
+	entry.Detail = redact.Credentials(entry.Detail)
+	entry.Extras = redact.Map(entry.Extras)
 	if entry.Timestamp.IsZero() {
 		entry.Timestamp = time.Now().UTC()
 	}

@@ -3,6 +3,7 @@ package events
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -84,5 +85,34 @@ func TestRecorder_FailuresAreCountedAndCloseIsSafe(t *testing.T) {
 	r.EnablePersistence("")
 	if r.Count() != 1 {
 		t.Fatal("an empty path changes nothing")
+	}
+}
+
+func TestEventEvidenceRedaction(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "events.jsonl")
+	e := Event{Message: "incident password=sample-canary"}
+	r := NewRecorder(10)
+	r.EnablePersistence(path)
+	r.Record(e)
+	r.Close()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := NewForwarder("http://unused.test", "fixture", "node", nil)
+	f.Record(e)
+	for _, text := range []string{string(raw), r.Recent(1)[0].Message, f.buf[0].ev.Message} {
+		if strings.Contains(text, "sample-canary") || !strings.Contains(text, "incident") {
+			t.Error("unsafe or missing event evidence")
+		}
+	}
+	if err := os.WriteFile(path, []byte("{\"message\":\"old token=sample-canary\"}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	legacy := NewRecorder(10)
+	legacy.EnablePersistence(path)
+	defer legacy.Close()
+	if strings.Contains(legacy.Recent(1)[0].Message, "sample-canary") {
+		t.Fatal("unmasked restored history")
 	}
 }

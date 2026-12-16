@@ -67,7 +67,7 @@ func termCluster(t *testing.T) *termEnv {
 	sts := &appsv1.StatefulSet{ObjectMeta: meta("db"), Spec: appsv1.StatefulSetSpec{Replicas: &one, Template: tmpl},
 		Status: appsv1.StatefulSetStatus{ReadyReplicas: 1, UpdatedReplicas: 1, CurrentRevision: "db-1", UpdateRevision: "db-1"}}
 	cr := &appsv1.ControllerRevision{ObjectMeta: metav1.ObjectMeta{Name: "db-1", Namespace: "default", OwnerReferences: []metav1.OwnerReference{{Kind: "StatefulSet", Name: "db"}}}, Revision: 1}
-	ev := &corev1.Event{ObjectMeta: meta("ev1"), Type: "Warning", Reason: "BackOff", Message: "restarting failed container",
+	ev := &corev1.Event{ObjectMeta: meta("ev1"), Type: "Warning", Reason: "BackOff", Message: "restarting failed container token=sample-canary",
 		InvolvedObject: corev1.ObjectReference{Kind: "Pod", Name: "api-1"}, LastTimestamp: old}
 	min := intstrFromInt(1)
 	objs := []runtime.Object{
@@ -250,6 +250,9 @@ func TestTerminal_Outputs(t *testing.T) {
 		{"get pods nothere", ""},
 	} {
 		out, err := executeKubectl(context.Background(), e, tc.cmd)
+		if strings.Contains(out, "sample-canary") {
+			t.Fatal("unmasked terminal output")
+		}
 		if tc.want == "" {
 			if err == nil {
 				t.Errorf("%q: want not found", tc.cmd)

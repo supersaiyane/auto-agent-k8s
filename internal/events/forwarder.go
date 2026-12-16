@@ -13,6 +13,7 @@ import (
 
 	"github.com/supersaiyane/auto-agent-k8s/internal/httpx"
 	"github.com/supersaiyane/auto-agent-k8s/internal/obs"
+	"github.com/supersaiyane/auto-agent-k8s/internal/redact"
 )
 
 // Sink receives recorded events. A *Recorder stores them; a *Forwarder
@@ -70,6 +71,7 @@ func (f *Forwarder) clock() time.Time {
 
 // Record queues an event. A full buffer drops the oldest event.
 func (f *Forwarder) Record(e Event) {
+	e.Message = redact.Credentials(e.Message)
 	if e.Timestamp.IsZero() {
 		e.Timestamp = f.clock().UTC()
 	}

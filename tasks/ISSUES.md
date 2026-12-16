@@ -6,9 +6,9 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 3 verifying |
+| Open review findings | 4 verifying |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
-| Roadmap | 27 total, 5 done, 7 pending, 10 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 5 done, 6 pending, 11 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -31,6 +31,7 @@ separate decision.
 | ISS-124 | P0 VERIFYING | During a Deployment surge, the old pod satisfied availability while its replacement was unready. The next consumer restarted early. | 2026-12-16: TestReload_WaitsForOldReplicaToExit reproduced both patches before the change and passed after checking total and ready replicas. The kube race suite passed. Confirm on kind with REL-01 and REL-05. |
 | ISS-125 | P0 VERIFYING | A consumed proposal outside the current fix scope was refused with a generic stale-target message. | 2026-12-16: TestApprovals_RevokeScopeWhilePending verifies the denial reason, no HPA write, replay refusal and a new approval after restoration. Run TEST-02 on kind. |
 | ISS-126 | P1 VERIFYING | During metrics collection, a newly created HPA or a reduced policy ceiling could be missed. | 2026-12-16: TestScaleRechecksAfterMetrics reproduced competing writes in both directions and a stale ceiling. All passed after rechecking before the gate. Confirm on kind. HPA creation and a Deployment patch cannot be made atomic across resources. |
+| ISS-127 | P1 VERIFYING | Event history and audit details exposed synthetic credentials. | 2026-12-16: Mask known credential patterns on new events, restore, forwarding and audit writes. Package race tests passed. Verify live exports and review historical files separately. |
 
 ## Staging and rollout
 
@@ -61,7 +62,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. |
 | TEST-08 | P1 | In progress | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. Live storage validation remains open. |
 | TEST-09 | P1 | In progress | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. Live receivers remain unverified. |
-| TEST-10 | P1 | Pending | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. |
+| TEST-10 | P1 | In progress | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. Live logs and exported evidence still need review. Raw forensic bundles remain sensitive. |
 | TEST-11 | P1 | Pending | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. |
 | TEST-12 | P2 | Pending | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. |
 | TEST-13 | P2 | Pending | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. |
