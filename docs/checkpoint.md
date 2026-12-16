@@ -88,5 +88,5 @@ On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documenta
 ## Next action
 
 Local work resumed on 2026-12-16. Keep commits local. Use [STG-01](../tasks/ISSUES.md#staging-and-rollout)
-for the supervised dry-run pilot. [TEST-02](../tasks/ISSUES.md#safety-and-reliability-tests) passed on 2026-12-17. The Helm rerun closed ISS-130. Option 43 closed ISS-126 and ISS-127. ISS-131 closed on 2026-12-17 after the standby regression passed. TEST-01 passed on kind on 2026-12-17. TEST-03 passed on kind on 2026-12-17. TEST-06 finishes option 44 with a circuit breaker reset. The
+for the supervised dry-run pilot. [TEST-02](../tasks/ISSUES.md#safety-and-reliability-tests) passed on 2026-12-17. The Helm rerun closed ISS-130. Option 43 closed ISS-126 and ISS-127. ISS-131 closed on 2026-12-17 after the standby regression passed. TEST-01 passed on kind on 2026-12-17. TEST-03 passed on kind on 2026-12-17. TEST-06 passed on kind on 2026-12-17. Next verify TEST-04 rollback and escalation. The
 [development roadmap](../tasks/ISSUES.md#development-roadmap) remains deferred.
