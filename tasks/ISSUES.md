@@ -8,11 +8,13 @@
 | --- | --- |
 | Open review findings | 0 |
 | Resolved findings | 132 total, 128 fixed and 4 closed by decision |
-| Roadmap | 27 total, 13 done, 3 pending, 6 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 14 done, 3 pending, 5 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
+
+**2026-12-17 option 47.** TEST-09 passed. The runner removed the disposable cluster. Log `/tmp/auto-agent-delivery.log` SHA-256 `5f1b868bde92be7e1309b16adef31771ec240085a6468a8352e08ef762640ede`.
 
 **2026-12-17 option 46.** TEST-08 passed. The disposable cluster was removed. Log `/tmp/auto-agent-pvc-v2.log` SHA-256 `fec0dba2e526f223c2924b14254aa0fa098d1f0a9b0d26cb18acffee8aa97316`.
 
@@ -74,7 +76,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-06 | P1 | Done | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. After two API conflicts the breaker blocked two attempts, including one after the conflict cleared. A second client observed the successful write after reset. |
 | TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The new e2e-reloader CI job awaits the planned push. |
 | TEST-08 | P1 | Done | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. 2026-12-17: All 7 TestSafetyPVC cases passed offline, including revoking expansion after the proposal. Codex verified all 7 cases on bound claims in kind v1.35.0. Only the allowed request changed from 2Gi to 3Gi. All replays failed as expected. Physical capacity stayed at 2Gi. |
-| TEST-09 | P1 | In progress | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. 2026-12-17: ISS-132 fixed. TestSafetyDelivery passed with separate local receivers and a Slack timeout. Verify the workload scans on kind with option 47. |
+| TEST-09 | P1 | Done | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. 2026-12-17: ISS-132 fixed. TestSafetyDelivery passed with separate local receivers and a Slack timeout. Codex verified option 47 on kind v1.35.0. Detection continued during outages. Repeated scans produced no duplicates. Each local receiver accepted one delivery for the new incident after recovery. |
 | TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |
 | TEST-11 | P1 | In progress | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-16: Local restart, corrupt store and stale identity race tests passed. See GUIDE section 4.5 for recovery. Live version transitions and ledger continuity remain open. |
 | TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Representative load and agreed limits are pending. |
