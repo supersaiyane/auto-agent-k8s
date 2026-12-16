@@ -272,11 +272,19 @@ from urllib.request import Request, urlopen
 for path in ('reloads', 'events?limit=500'):
     req = Request('http://auto-agent.auto-agent:8080/api/' + path,
                   headers={'Authorization': 'Bearer demo-reload'})
-    print(urlopen(req, timeout=5).read().decode())
+    print(urlopen(req, timeout=5).read().decode().strip())
 """
-        records = self.k("exec", "alert-sink", "--", "python", "-c", read).splitlines()
-        check_markers("".join(records))
-        reloads, events = map(json.loads, records)
+        raw = self.k("exec", "alert-sink", "--", "python", "-c", read)
+        check_markers(raw)
+        # Go's JSON encoder terminates each document with a newline.
+        records = [line for line in raw.splitlines() if line.strip()]
+        require(len(records) == 2, "expected both reloads and events responses")
+        try:
+            reloads, events = map(json.loads, records)
+        except json.JSONDecodeError:
+            raise RuntimeError("invalid JSON in dashboard evidence") from None
+        require(isinstance(reloads, list) and isinstance(events, list),
+                "expected arrays from reloads and events")
         return reloads, events
 
     def check_surfaces(self):

@@ -82,6 +82,8 @@ ConfigMap edits against one Deployment in dry-run and fix modes.
 2026-12-16: [run.sh](../run.sh) option 41 (`make test-reloader`) passed offline.
 Option 42 and the v2 retry passed seven distinct cases on kind. The retry
 removed its cluster. REL-05 and REL-10 stopped while parsing API evidence.
+The parser regression reproduced the blank line from printing newline-terminated
+JSON. Nine offline tests passed after fixing it. Both cases still need live checks.
 REL-06 timed out after leader replacement. CI evidence remains open.
 See [live cases](../docs/wiki/08-testing.md#reloader-checks).
 

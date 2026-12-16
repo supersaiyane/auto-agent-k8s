@@ -68,7 +68,7 @@ class Evidence(unittest.TestCase):
         events = [{"reason": "ConfigReloadFailed", "workload": "deployment/rel-10-api"}]
         def respond(*args, **kwargs):
             if args[0] == "exec":
-                return json.dumps([record]) + "\n" + json.dumps(events)
+                return json.dumps([record]) + "\n\n" + json.dumps(events) + "\n\n"
             return "rel-10-api ConfigReloadFailed"
         trial.k = respond
         trial.check_surfaces()
@@ -79,6 +79,13 @@ class Evidence(unittest.TestCase):
         record["workloads"].pop()
         with self.assertRaisesRegex(RuntimeError, "missing reload"):
             trial.check_surfaces()
+
+    def test_incomplete_evidence(self):
+        trial = Trial("kind-test", "REL-05")
+        for raw in ("[]\n\n", "[]\ninvalid", "[]\n[]\n[]", "{}\n[]", "[]\nnull"):
+            trial.k = lambda *args: raw
+            with self.assertRaises(RuntimeError):
+                trial.evidence()
 
     def test_runner(self):
         with tempfile.TemporaryDirectory() as tmp:
