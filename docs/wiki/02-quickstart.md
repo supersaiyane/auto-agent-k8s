@@ -66,13 +66,13 @@ kubectl apply -f deployment/04-agent.yaml
 Install Helm, GitHub CLI and cosign. Use an approved staging context.
 Follow [download and signature verification](../releases/v1.1.0.md#distribution)
 in an empty directory. Stay in that directory for the install. Set
-`STAGE_CONTEXT` to the approved name and select a pre-existing test namespace
+the shell variable `stage_context` to the approved name and select a pre-existing test namespace
 in a private values file. The example expects that namespace to be called
 `pilot`. Keep the file outside Git and never paste its contents into a ticket.
 
 ```bash
 set -eu
-ctx="${STAGE_CONTEXT:?Set the reviewed staging context}"
+ctx="${stage_context:?Set the reviewed staging context}"
 kubectl --context "$ctx" get nodes -L kubernetes.io/arch
 kubectl --context "$ctx" get namespace pilot
 umask 077
