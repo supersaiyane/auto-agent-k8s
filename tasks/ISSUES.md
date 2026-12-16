@@ -6,19 +6,21 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 3 verifying |
-| Resolved findings | 126 total, 122 fixed and 4 closed by decision |
-| Roadmap | 27 total, 5 done, 3 pending, 14 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Open review findings | 2 verifying, 1 in progress |
+| Resolved findings | 127 total, 123 fixed and 4 closed by decision |
+| Roadmap | 27 total, 6 done, 3 pending, 13 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
 
+**2026-12-17 approval run.** TEST-02 passed. The Helm suite stopped at ISS-130 and removed its cluster. Log `/tmp/auto-agent-approval.log` SHA-256 `b2dcefff082a3a8e15c8b6dce22d59b70b5c2de5e31692243afc04c8717143e9`.
+
 **Local kind run on 2026-12-16.** Option 6 passed dry-run, policy, scope,
 repair, RBAC, corrupt ledger and missing ledger checks. Both disposable
 clusters were removed. Option 42 results are recorded below.
 
-**Staging starts with STG-01.** The next live check is TEST-02 via `./run.sh 4`. Keep workload
+**Staging starts with STG-01.** Repeat `./run.sh 4` for ISS-130. Keep workload
 fixes and node remediation off for the pilot. Production rollout requires a
 separate decision.
 
@@ -32,7 +34,7 @@ separate decision.
 
 | ID | Priority and state | Observation | Verification |
 | --- | --- | --- | --- |
-| ISS-125 | P0 VERIFYING | A consumed proposal outside the current fix scope was refused with a generic stale-target message. | 2026-12-16: TestApprovals_RevokeScopeWhilePending verifies the denial reason, no HPA write, replay refusal and a new approval after restoration. Run TEST-02 on kind. |
+| ISS-130 | P1 IN PROGRESS | The Helm runner pressed an already decided ID instead of the original pending approval on macOS sh. | 2026-12-17: Reproduced a function-scoped assignment persisting after return. Require one original Job, replay refusal, stored identity and a complete Helm pass. |
 | ISS-126 | P1 VERIFYING | During metrics collection, a newly created HPA or a reduced policy ceiling could be missed. | 2026-12-16: TestScaleRechecksAfterMetrics reproduced competing writes in both directions and a stale ceiling. All passed after rechecking before the gate. Confirm on kind. HPA creation and a Deployment patch cannot be made atomic across resources. |
 | ISS-127 | P1 VERIFYING | Event history and audit details exposed synthetic credentials. | 2026-12-16: Mask known credential patterns on new events, restore, forwarding and audit writes. Package race tests passed. Verify live exports and review historical files separately. |
 
@@ -57,7 +59,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | ID | Priority | State | Test next | Pass condition |
 | --- | --- | --- | --- | --- |
 | TEST-01 | P0 | In progress | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-16: TestApprovalLossDuringDispatch passed with fake clients. Live lease loss remains open. |
-| TEST-02 | P0 | In progress | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. 2026-12-17: Offline approval race tests passed. The Helm test now creates a fresh CronJob proposal after scope restoration and checks exactly one Job after replay. Live verification pending. |
+| TEST-02 | P0 | Done | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. 2026-12-17: Passed on kind. Revocation was audited, replay created no revoked Job and a new approval created one Job after restoration. The later original approval check failed separately under ISS-130. |
 | TEST-03 | P0 | In progress | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. 2026-12-16: TestApprovalAPILoss and TestBudgetPreviewFailureAndExpiry passed separately. Verify combined failures on kind. |
 | TEST-04 | P1 | In progress | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. Verify live recovery and escalation beyond the dedup window. |
 | TEST-05 | P1 | In progress | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. |
@@ -150,6 +152,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-125 | P0 (FIXED 2026-12-17) | Out-of-scope approvals returned a generic stale-target reason. | TEST-02 on kind confirmed the denial reason, no revoked Job and exactly one fresh Job after scope restoration. | TEST-02 |
 | ISS-124 | P0 (FIXED 2026-12-17) | An old replica could let the next Deployment restart before the new one was ready. | The surge regression passed offline. REL-01 and REL-05 passed on kind. The third workload stayed unchanged during the stall. | TEST-07 |
 | ISS-129 | P0 (FIXED 2026-12-17) | A standby discarded the ConfigMap change before takeover. | The existing standby resumed a matching ConfigMap rollout on kind. REL-06 verified a single revision per Deployment. Cold replacement and Secret handover remain outside this test. | TEST-07 |
 | ISS-128 | P1 (FIXED 2026-12-16) | A shared Deployment received two patches for overlapping ConfigMap and Secret edits. | Change 41aa77f combined both hashes. REL-08 verified both values with one generation change on kind. | TEST-07 |
