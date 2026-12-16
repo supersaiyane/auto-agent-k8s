@@ -514,7 +514,7 @@ func TestReload_MixedInputsRespectDryRun(t *testing.T) {
 	h := newReloadHarness(t, reloadCfg, deployUsing("api", spec, nil))
 	h.deps.Policy().Mode = policy.DryRun
 	h.r.configMapChanged(cmap(map[string]string{"level": "a"}), cmap(map[string]string{"level": "b"}))
-	h.r.queueChange("default", objRef{refSecret, "db"}, nil, map[string][]byte{"token": []byte("synthetic")}, nil)
+	h.r.queueChange("default", objRef{refSecret, "db"}, nil, map[string][]byte{"token": []byte("synthetic")}, nil, "")
 	h.advance(11 * time.Second)
 	h.advance(time.Second)
 	if len(h.patches()) != 0 || h.results(t) != "deployment/api=simulated deployment/api=simulated" {
@@ -526,10 +526,125 @@ func TestReload_DebounceBound(t *testing.T) {
 	h := newReloadHarness(t, reloadCfg, deployUsing("api", envSpec("app", "level"), nil))
 	h.r.configMapChanged(cmap(map[string]string{"level": "a"}), cmap(map[string]string{"level": "b"}))
 	for i := 0; i < 4; i++ {
-		h.r.queueChange("default", objRef{refConfigMap, "busy"}, nil, map[string][]byte{"other": {byte(i)}}, nil)
+		h.r.queueChange("default", objRef{refConfigMap, "busy"}, nil, map[string][]byte{"other": {byte(i)}}, nil, "")
 		h.advance(5 * time.Second)
 	}
 	if len(h.patches()) != 1 {
 		t.Fatalf("unrelated edits starved the original change: %v", h.patches())
+	}
+}
+
+func TestReload_StandbyResumesActiveDeployment(t *testing.T) {
+	for _, scenario := range []string{"active", "expired", "source changed", "unrelated rollout", "already healthy", "reverted", "removed", "hash changed", "not observed"} {
+		t.Run(scenario, func(t *testing.T) {
+			old := cmap(map[string]string{"level": "old"})
+			cur := cmap(map[string]string{"level": "new"})
+			cur.ResourceVersion = "2"
+			stored := cur.DeepCopy()
+			if scenario == "source changed" {
+				stored.ResourceVersion = "3"
+			}
+			h := newReloadHarness(t, reloadCfg, stored, deployUsing("a", envSpec("app", "level"), func(d *appsv1.Deployment) {
+				if scenario != "already healthy" {
+					d.Status.Replicas = 2
+				}
+			}), deployUsing("b", envSpec("app", "level"), nil))
+			leader := true
+			h.r.leading = func() bool { return leader }
+			standby := NewReloader(h.deps, reloadCfg, func() bool { return !leader })
+			if scenario != "unrelated rollout" {
+				h.r.configMapChanged(old, cur)
+			}
+			standby.configMapChanged(old, cur)
+			h.advance(11 * time.Second)
+			ctx := context.Background()
+			standby.reloadTick(ctx)
+			before := len(h.patches())
+			if scenario == "hash changed" || scenario == "not observed" {
+				api := h.kc.AppsV1().Deployments("default")
+				a, err := api.Get(ctx, "a", metav1.GetOptions{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if scenario == "hash changed" {
+					a.Spec.Template.Annotations[reloadAnnotation(objRef{refConfigMap, "app"})] = "other"
+				} else {
+					a.Status.ObservedGeneration = 0
+				}
+				if _, err = api.Update(ctx, a, metav1.UpdateOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			leader = false
+			if scenario == "expired" {
+				h.advance(11 * time.Minute)
+			}
+			standby.reloadTick(ctx)
+			if len(h.patches()) != before {
+				t.Fatal("restart during handover")
+			}
+			client := h.kc.AppsV1().Deployments("default")
+			d, err := client.Get(ctx, "a", metav1.GetOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			d.Status.Replicas = 1
+			if scenario == "removed" {
+				if err := h.kc.CoreV1().ConfigMaps("default").Delete(ctx, "app", metav1.DeleteOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if scenario == "reverted" {
+				d.Spec.Template.Annotations = nil
+				if _, err = client.Update(ctx, d, metav1.UpdateOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err = client.UpdateStatus(ctx, d, metav1.UpdateOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			h.advance(time.Second)
+			if len(h.patches()) != before {
+				t.Fatal("old leader dispatched")
+			}
+			standby.reloadTick(ctx)
+			if scenario == "active" {
+				if got := strings.Join(h.patches(), ","); got != "deployments/a,deployments/b" {
+					t.Fatalf("handover patches %s", got)
+				}
+			} else if len(h.patches()) != before {
+				t.Fatal("replayed without in-flight proof")
+			}
+		})
+	}
+}
+
+func TestReload_LeadershipLostBeforePatch(t *testing.T) {
+	h := newReloadHarness(t, reloadCfg, deployUsing("api", envSpec("app", "level"), nil))
+	calls := 0
+	h.r.leading = func() bool { calls++; return calls == 1 }
+	h.r.configMapChanged(cmap(map[string]string{"level": "a"}), cmap(map[string]string{"level": "b"}))
+	h.advance(11 * time.Second)
+	if len(h.patches()) != 0 || h.results(t) != "deployment/api=failed" {
+		t.Fatalf("dispatched after loss: %v %s", h.patches(), h.results(t))
+	}
+}
+
+func TestReload_HandoffRequiresWatchedSourceAndConsumer(t *testing.T) {
+	ctx := context.Background()
+	ref := objRef{refConfigMap, "app"}
+	d := deployUsing("api", envSpec("other", "level"), nil)
+	d.Spec.Template.Annotations = map[string]string{reloadAnnotation(ref) + "-source": "2"}
+	h := newReloadHarness(t, reloadCfg, d)
+	p := &pendingChange{ns: "payments", ref: ref, version: "2"}
+	if h.r.refreshHandoff(ctx, p) || len(h.kc.Actions()) > 0 {
+		t.Fatal("read outside watch scope")
+	}
+	p.ns = "default"
+	for _, kind := range []string{"Deployment", "StatefulSet"} {
+		w := &wave{change: p, todo: []workloadRef{{Kind: kind, Name: "api"}}}
+		if h.r.resumeDeployment(ctx, w) {
+			t.Fatal("resumed without matching Deployment references")
+		}
 	}
 }

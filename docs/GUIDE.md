@@ -715,6 +715,13 @@ records what it would restart (Reloads tab, Dry run tab).
   If one does not become healthy, the rest are skipped, that version is not
   pushed to it again, a `ConfigReloadFailed` finding is raised, and a
   stalled Deployment is rolled back by the stuck rollout check.
+- **Leader changes during a ConfigMap rollout.** A standby that observed
+  the edit keeps its version and changed key names for up to ten minutes
+  after debounce. It can resume at a Deployment still rolling out if its
+  source version, hash and references match. It waits for readiness before
+  proceeding. This recovery path does not cover Secrets, a simultaneous
+  controller restart or an already completed rollout. Check each consumer
+  after failover and review any that still need a restart.
 - **CronJobs** get the change in their job template, so the next run uses
   it; no extra run is started.
 - **Annotations.** Stakater Reloader's annotations work as they are

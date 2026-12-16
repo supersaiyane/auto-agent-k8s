@@ -10,6 +10,11 @@ Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 **TEST-02 and ISS-125** have a passing local approval regression. The Helm scenario now revokes scope after failover and checks the audit and Job list. Live confirmation is pending.
 
+**ISS-128 and ISS-129** have local regressions for duplicate restarts and
+lost work after leader replacement. The first retry stopped at the duplicate
+patch regression before kind creation. Both fixes require a fresh image
+built by the [remaining cases](../docs/wiki/08-testing.md#reloader-checks).
+
 ## Changes since v1.0.0
 
 | Revision | What changed | Operator action |

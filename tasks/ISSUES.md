@@ -6,7 +6,7 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 5 verifying |
+| Open review findings | 6 verifying |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
 | Roadmap | 27 total, 5 done, 3 pending, 14 in progress, 2 awaiting decisions and 3 deferred proposals |
 
@@ -37,6 +37,7 @@ separate decision.
 | ISS-126 | P1 VERIFYING | During metrics collection, a newly created HPA or a reduced policy ceiling could be missed. | 2026-12-16: TestScaleRechecksAfterMetrics reproduced competing writes in both directions and a stale ceiling. All passed after rechecking before the gate. Confirm on kind. HPA creation and a Deployment patch cannot be made atomic across resources. |
 | ISS-127 | P1 VERIFYING | Event history and audit details exposed synthetic credentials. | 2026-12-16: Mask known credential patterns on new events, restore, forwarding and audit writes. Package race tests passed. Verify live exports and review historical files separately. |
 | ISS-128 | P1 VERIFYING | A shared Deployment received two patches for overlapping ConfigMap and Secret edits. | 2026-12-16: Regression reproduced two writes. Combined input hashes now share one patch when both queues reach the workload together. Ten race runs passed. Confirm REL-08 on kind. |
+| ISS-129 | P0 VERIFYING | A standby discarded the ConfigMap change before replacing the leader. Remaining Deployments never rolled. | 2026-12-16: Fake cluster reproduced a missing second patch. A matching active Deployment now gates resumption. Five race runs passed, including loss before patch, source replacement, rollback and expiry. Confirm REL-06 on kind. |
 
 ## Staging and rollout
 
@@ -95,7 +96,7 @@ Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852
 | REL-03 | P0 | Done locally | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. 2026-12-16 kind generation deltas `{'rel-03-api': 1, 'rel-03-unrelated': 0}` |
 | REL-04 | P0 | Done locally | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. 2026-12-16 kind generation deltas `{'rel-04-api': 1}` |
 | REL-05 | P0 | Pending | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. |
-| REL-06 | P0 | Pending | Replace the leader during a rollout. | Old leader stops dispatching. Verify the new leader handles remaining work without duplicate or overlapping restarts. |
+| REL-06 | P0 | In progress | Replace the leader during a rollout. | Old leader stops dispatching. Verify the new leader handles remaining work without duplicate or overlapping restarts. |
 | REL-07 | P1 | Done locally | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. 2026-12-16 kind generation deltas `{'rel-07-api': 1}` |
 | REL-08 | P1 | In progress | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. |
 | REL-09 | P1 | Done locally | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. 2026-12-16 kind generation deltas `{'rel-09-sts': 1, 'rel-09-ds': 1}` |

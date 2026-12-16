@@ -60,13 +60,15 @@ type ReloadRecord struct {
 
 // pendingChange is a change waiting out the debounce window.
 type pendingChange struct {
-	ns      string
-	ref     objRef
-	keys    map[string]bool
-	objAnn  map[string]string
-	data    map[string][]byte // the latest values, hashed only
-	dueAt   time.Time
-	startAt time.Time
+	version  string // source ConfigMap resourceVersion
+	resuming bool
+	ns       string
+	ref      objRef
+	keys     map[string]bool
+	objAnn   map[string]string
+	data     map[string][]byte // the latest values, hashed only
+	dueAt    time.Time
+	startAt  time.Time
 }
 
 // wave reloads the workloads one change affects, one at a time.
@@ -89,6 +91,7 @@ type Reloader struct {
 
 	mu      sync.Mutex
 	pending map[string]*pendingChange
+	standby map[string]*pendingChange
 	waves   []*wave
 	blocked map[string]bool // namespace/workload/hash that stalled once
 	log     []*ReloadRecord
@@ -102,7 +105,7 @@ func NewReloader(deps *Deps, cfg config.Reload, leading func() bool) *Reloader {
 		cfg.On = reloadOnAuto
 	}
 	return &Reloader{deps: deps, cfg: cfg, leading: leading,
-		pending: map[string]*pendingChange{}, blocked: map[string]bool{}}
+		pending: map[string]*pendingChange{}, standby: map[string]*pendingChange{}, blocked: map[string]bool{}}
 }
 
 // Records returns copies of the reload log, newest first.
@@ -121,15 +124,15 @@ func (r *Reloader) Records() []ReloadRecord {
 // configMapChanged queues a ConfigMap update; every controller queues, so a
 // leader change during the debounce loses nothing.
 func (r *Reloader) configMapChanged(old, cur *corev1.ConfigMap) {
-	r.queueChange(cur.Namespace, objRef{refConfigMap, cur.Name}, configMapData(old), configMapData(cur), cur.Annotations)
+	r.queueChange(cur.Namespace, objRef{refConfigMap, cur.Name}, configMapData(old), configMapData(cur), cur.Annotations, cur.ResourceVersion)
 }
 
 // secretChanged queues a Secret update.
 func (r *Reloader) secretChanged(old, cur *corev1.Secret) {
-	r.queueChange(cur.Namespace, objRef{refSecret, cur.Name}, old.Data, cur.Data, cur.Annotations)
+	r.queueChange(cur.Namespace, objRef{refSecret, cur.Name}, old.Data, cur.Data, cur.Annotations, "")
 }
 
-func (r *Reloader) queueChange(ns string, ref objRef, before, after map[string][]byte, ann map[string]string) {
+func (r *Reloader) queueChange(ns string, ref objRef, before, after map[string][]byte, ann map[string]string, version string) {
 	if !r.deps.Policy().Watched(ns) {
 		return
 	}
@@ -141,6 +144,7 @@ func (r *Reloader) queueChange(ns string, ref objRef, before, after map[string][
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	k := ns + "/" + ref.String()
+	delete(r.standby, k)
 	p := r.pending[k]
 	if p == nil {
 		p = &pendingChange{ns: ns, ref: ref, keys: map[string]bool{}, startAt: now}
@@ -149,14 +153,16 @@ func (r *Reloader) queueChange(ns string, ref objRef, before, after map[string][
 	for _, key := range keys {
 		p.keys[key] = true
 	}
+	p.version = version
 	p.objAnn, p.data, p.dueAt = ann, after, now.Add(r.cfg.Debounce)
 	klog.V(3).Infof("reload: %s/%s changed keys %v; acting after %s", ns, ref, keys, r.cfg.Debounce)
 }
 
 // tick starts waves for changes past their debounce window and advances
-// running waves. Every controller drops due changes; only the leader acts.
+// running waves. A standby retains only recent ConfigMap keys and versions.
 func (r *Reloader) reloadTick(ctx context.Context) {
 	now := r.deps.clock()
+	leading := r.leading()
 	r.mu.Lock()
 	var due []*pendingChange
 	// Let overlapping edits finish debouncing together. A noisy neighbor can
@@ -172,17 +178,32 @@ func (r *Reloader) reloadTick(ctx context.Context) {
 			continue
 		}
 		if !now.Before(p.dueAt) {
-			due = append(due, p)
+			if leading {
+				due = append(due, p)
+			} else if p.ref.Kind == refConfigMap && p.version != "" {
+				p.data, p.objAnn, p.resuming = nil, nil, true
+				r.standby[k] = p
+			}
 			delete(r.pending, k)
 		}
 	}
+	for k, p := range r.standby {
+		if now.Sub(p.dueAt) > reloadVerifyTimeout {
+			delete(r.standby, k)
+		} else if leading {
+			due = append(due, p)
+			delete(r.standby, k)
+		}
+	}
 	r.mu.Unlock()
-	if !r.leading() {
+	if !leading {
 		return
 	}
 	sort.Slice(due, func(a, b int) bool { return due[a].startAt.Before(due[b].startAt) })
 	for _, p := range due {
-		r.startWave(ctx, p)
+		if !p.resuming || r.refreshHandoff(ctx, p) {
+			r.startWave(ctx, p)
+		}
 	}
 	r.mu.Lock()
 	waves := append([]*wave(nil), r.waves...)
@@ -215,6 +236,10 @@ func (r *Reloader) startWave(ctx context.Context, p *pendingChange) {
 		klog.V(3).Infof("reload: %s/%s keys %v used by no workload that needs a restart", p.ns, p.ref, keys)
 		return
 	}
+	w := &wave{change: p, todo: targets}
+	if p.resuming && !r.resumeDeployment(ctx, w) {
+		return
+	}
 	r.mu.Lock()
 	r.nextID++
 	rec := &ReloadRecord{ID: r.nextID, Timestamp: r.deps.clock().UTC(), Namespace: p.ns, Object: p.ref.String(), Keys: keys}
@@ -222,7 +247,7 @@ func (r *Reloader) startWave(ctx context.Context, p *pendingChange) {
 	if len(r.log) > reloadLogSize {
 		r.log = r.log[len(r.log)-reloadLogSize:]
 	}
-	w := &wave{rec: rec, change: p, todo: targets}
+	w.rec = rec
 	r.waves = append(r.waves, w)
 	r.mu.Unlock()
 	names := make([]string, len(targets))
@@ -308,6 +333,10 @@ func (r *Reloader) advanceWave(ctx context.Context, w *wave, later []*wave) {
 			r.failWave(ctx, w, detail)
 			return
 		}
+		if w.change.resuming && len(w.todo) > 0 && !r.refreshHandoff(ctx, w.change) {
+			r.failWave(ctx, w, "could not confirm the source version after leader handover")
+			return
+		}
 		r.recordOutcome(w, *w.current, "healthy", detail)
 		w.current = nil
 	}
@@ -376,6 +405,9 @@ func (r *Reloader) restartForReload(ctx context.Context, w *wave, wl workloadRef
 			return false
 		}
 		annotations[key] = hash
+		if change.version != "" && wl.Kind == "Deployment" {
+			annotations[key+"-source"] = change.version
+		}
 		group = append(group, candidate)
 		sources = append(sources, fmt.Sprintf("%s (keys %s)", change.ref, strings.Join(candidate.rec.Keys, ", ")))
 		return true
@@ -403,6 +435,9 @@ func (r *Reloader) restartForReload(ctx context.Context, w *wave, wl workloadRef
 		SuccessMsg: fmt.Sprintf("restarted %s for %s", wl, source),
 		SuggestMsg: fmt.Sprintf("restart %s for %s", wl, source),
 		Apply: func() error {
+			if !r.leading() {
+				return fmt.Errorf("leadership lost before reload")
+			}
 			patch := mergePatch(templatePatch(wl.Kind, annotations))
 			var err error
 			switch wl.Kind {
@@ -473,6 +508,13 @@ func (r *Reloader) verifyReload(ctx context.Context, w *wave) (done, ok bool, de
 		if err != nil {
 			countAPIError(err, "deployments", ns)
 			return rolloutDone(false, timedOut, "could not read the Deployment")
+		}
+		if w.change.resuming {
+			key := reloadAnnotation(w.change.ref)
+			ann := d.Spec.Template.Annotations
+			if ann[key] != w.hash || ann[key+"-source"] != w.change.version {
+				return true, false, "the in-flight template changed after leader handover"
+			}
 		}
 		if d.Status.ObservedGeneration >= d.Generation && isRolloutStuck(d) {
 			return true, false, "the rollout passed its progress deadline"
