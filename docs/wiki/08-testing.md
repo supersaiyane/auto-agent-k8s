@@ -19,6 +19,20 @@ Expect one escalation and one blocked retry. The authorized client then
 restores revision 1. Check for `restored Deployment stable/1/1/1` and
 cluster cleanup in the log.
 
+## Notification outages
+
+Run `./run.sh 47` or `make e2e-delivery` to check whether detection continues
+during an outage. The runner creates stalled Deployments on disposable kind.
+The test uses local HTTP servers for Slack, Alertmanager and GitHub Issues.
+It needs no external accounts. The GitHub URL in the simulated error log
+is routed to a local listener by the test client.
+
+Expect HTTP 503 errors when all receivers are down. In the next case Slack
+times out while alerts and tickets succeed. After recovery each receiver
+accepts one notification for the new incident. Repeated scans must produce
+no duplicates. This check covers new incidents after recovery. It makes no
+claim about resending old messages or external service availability.
+
 ## Storage expansion approvals
 
 Use `./run.sh 46` or `make e2e-pvc` to test an expansion request in a

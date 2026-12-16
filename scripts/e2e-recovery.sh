@@ -8,6 +8,7 @@ timeout=3m
 case "${1:-recovery}" in
     recovery) test_name=TestKindRecovery ;;
     rollback) test_name=TestKindRollback ;;
+    delivery) test_name=TestKindDelivery; timeout=4m ;;
     pvc) test_name=TestKindPVC; timeout=9m ;;
     *) fail "unknown recovery case" ;;
 esac

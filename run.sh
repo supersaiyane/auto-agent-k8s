@@ -97,6 +97,7 @@ menu() {
     row 44 kind 'Test leader handoff, API loss and breaker reset.' make e2e-recovery
     row 45 kind 'Check failed rollout escalation and recovery.' make e2e-rollback
     row 46 kind 'Check PVC expansion approvals and refusals.' make e2e-pvc
+    row 47 kind 'Check notification outages and recovery locally.' make e2e-delivery
 }
 
 show_menu() {

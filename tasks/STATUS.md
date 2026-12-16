@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+**TEST-09** on 2026-12-17 uncovered ISS-132. The regression now verifies the Slack client result. The offline checks passed. Option 47 awaits kind evidence.
+
 **TEST-08** passed 7 offline PVC cases under the race detector on 2026-12-17. The first kind run timed out binding the shrink and rejection fixtures. Offline checks passed with the revised binding wait. Option 46 passed all 7 cases on kind. The approved request changed to 3Gi. Other requests stayed at 2Gi. All replays were refused. The fixture has no backing disk. Physical growth remains unverified.
 
 **TEST-04** passed on kind on 2026-12-17. The denied rollback sent one escalation to the local receiver. The breaker blocked the next attempt after the deduplication window expired. The authorized client restored revision 1. Kubernetes confirmed one ready, updated and available replica before cleanup.

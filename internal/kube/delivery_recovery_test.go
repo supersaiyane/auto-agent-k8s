@@ -16,12 +16,28 @@ import (
 	"github.com/supersaiyane/auto-agent-k8s/internal/slack"
 )
 
+// Record the actual client result, since a received POST can still fail.
+type deliverySlack struct {
+	SlackPoster
+	results []error
+}
+
+func (s *deliverySlack) Post(text string) error {
+	err := s.SlackPoster.Post(text)
+	s.results = append(s.results, err)
+	return err
+}
+
 // TEST-09: use real outbound clients with an isolated HTTP transport.
 func TestDeliveryOutageAndRecovery(t *testing.T) {
 	var available atomic.Bool
 	server := httpxtest.New(func(w http.ResponseWriter, r *http.Request) {
 		if !available.Load() {
 			httpxtest.JSON(w, 503, "{}")
+			return
+		}
+		if r.Header.Get("X-Original-Host") == "chat.test" {
+			w.WriteHeader(http.StatusOK)
 			return
 		}
 		if r.Method == http.MethodGet {
@@ -34,7 +50,8 @@ func TestDeliveryOutageAndRecovery(t *testing.T) {
 	h := newFindingHarness(t, stuckDeployment("first"))
 	defer h.deps.Dedup.Stop()
 	client := server.Client(time.Second)
-	h.deps.Slack = slack.New("http://chat.test/notify", 1, client)
+	sender := &deliverySlack{SlackPoster: slack.New("http://chat.test/notify", 1, client)}
+	h.deps.Slack = sender
 	h.deps.AlertManager = alertmanager.New("http://alerts.test", client)
 	h.deps.Ticketer = integrations.NewGitHubIssues("fixture", "demo/example", client)
 	ctx := context.Background()
@@ -53,6 +70,9 @@ func TestDeliveryOutageAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	scan()
+	if len(sender.results) != 2 || sender.results[0] == nil || sender.results[1] != nil {
+		t.Fatalf("Slack outage and recovery: %v", sender.results)
+	}
 	counts := map[string]int{}
 	for _, r := range server.Requests() {
 		if strings.Contains(r.Body, "sample-canary") {

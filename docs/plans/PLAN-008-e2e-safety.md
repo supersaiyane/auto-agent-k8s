@@ -143,3 +143,13 @@ revoked permission to expand, stale version, shrink and rejection cases
 must preserve the initial request. The approved case must increase it.
 These fixtures test Kubernetes API behavior. Physical resizing requires
 a separate staging check with a storage driver.
+
+## TEST-09
+
+Option 47 waits for a separate Deployment to exceed its progress deadline
+in each phase. The test uses suggest mode and disables image pulls for the
+missing fixture image. For each incident, compare the stored finding with
+the request methods, paths, workload names and successful response counts.
+Repeat scans inside the deduplication window. Fail on extra requests, a
+missing incident, a successful Slack call during the outage or a failed
+Slack call after recovery. Keep all receiver traffic on loopback.
