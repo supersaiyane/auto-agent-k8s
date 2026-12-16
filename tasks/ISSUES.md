@@ -6,8 +6,8 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 6 verifying |
-| Resolved findings | 123 total, 119 fixed and 4 closed by decision |
+| Open review findings | 5 verifying |
+| Resolved findings | 124 total, 120 fixed and 4 closed by decision |
 | Roadmap | 27 total, 5 done, 3 pending, 14 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
@@ -36,8 +36,7 @@ separate decision.
 | ISS-125 | P0 VERIFYING | A consumed proposal outside the current fix scope was refused with a generic stale-target message. | 2026-12-16: TestApprovals_RevokeScopeWhilePending verifies the denial reason, no HPA write, replay refusal and a new approval after restoration. Run TEST-02 on kind. |
 | ISS-126 | P1 VERIFYING | During metrics collection, a newly created HPA or a reduced policy ceiling could be missed. | 2026-12-16: TestScaleRechecksAfterMetrics reproduced competing writes in both directions and a stale ceiling. All passed after rechecking before the gate. Confirm on kind. HPA creation and a Deployment patch cannot be made atomic across resources. |
 | ISS-127 | P1 VERIFYING | Event history and audit details exposed synthetic credentials. | 2026-12-16: Mask known credential patterns on new events, restore, forwarding and audit writes. Package race tests passed. Verify live exports and review historical files separately. |
-| ISS-128 | P1 VERIFYING | A shared Deployment received two patches for overlapping ConfigMap and Secret edits. | 2026-12-16: Regression reproduced two writes. Combined input hashes now share one patch when both queues reach the workload together. Ten race runs passed. Confirm REL-08 on kind. |
-| ISS-129 | P0 VERIFYING | A standby discarded the ConfigMap change before replacing the leader. Remaining Deployments never rolled. | 2026-12-16: Fake cluster reproduced a missing second patch. A matching active Deployment now gates resumption. Five race runs passed, including loss before patch, source replacement, rollback and expiry. Confirm REL-06 on kind. |
+| ISS-129 | P0 VERIFYING | A standby discarded the ConfigMap change before replacing the leader. Remaining Deployments never rolled. | 2026-12-16: Fake cluster reproduced a missing second patch. A matching active Deployment now gates resumption. Five race runs passed, including loss before patch, source replacement, rollback and expiry. REL-06 timed out on kind in retry v2. Investigate the transition before closure. |
 
 ## Staging and rollout
 
@@ -81,12 +80,13 @@ TEST-07. The existing [Helm test](../scripts/e2e-kind.sh) covers rapid
 ConfigMap edits against one Deployment in dry-run and fix modes.
 
 2026-12-16: [run.sh](../run.sh) option 41 (`make test-reloader`) passed offline.
-Option 42 passed six cases on kind. REL-10 failed the recovered pod
-environment check before the evidence scan. REL-05, REL-08 and REL-06
-did not run. The runner now isolates the separate rollback scan and checks
-the corrected template hash and pod values. Eight offline runner tests and
-Go race checks passed. Retry with `make e2e-reloader CASE=remaining`.
-CI evidence remains open. See [live cases](../docs/wiki/08-testing.md#reloader-checks).
+Option 42 and the v2 retry passed seven distinct cases on kind. The retry
+removed its cluster. REL-05 and REL-10 stopped while parsing API evidence.
+REL-06 timed out after leader replacement. CI evidence remains open.
+See [live cases](../docs/wiki/08-testing.md#reloader-checks).
+
+Retry log `/tmp/auto-agent-retry-v2.log` SHA-256 `d15065ffbec47bd320fee941d5ef7aa164efb2da975198590394cce80dbf0b63`.
+
 Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852023132ef77570fb943cf7190ed980`.
 
 | Scenario | Priority | State | Setup | Pass condition |
@@ -95,10 +95,10 @@ Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852
 | REL-02 | P0 | Done locally | Change only an unused key in a ConfigMap with explicit key references. | Pod UIDs and workload revisions stay unchanged beyond the debounce window. 2026-12-16 kind generation deltas `{'rel-02-api': 1}` |
 | REL-03 | P0 | Done locally | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. 2026-12-16 kind generation deltas `{'rel-03-api': 1, 'rel-03-unrelated': 0}` |
 | REL-04 | P0 | Done locally | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. 2026-12-16 kind generation deltas `{'rel-04-api': 1}` |
-| REL-05 | P0 | Pending | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. |
+| REL-05 | P0 | In progress | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. |
 | REL-06 | P0 | In progress | Replace the leader during a rollout. | Old leader stops dispatching. Verify the new leader handles remaining work without duplicate or overlapping restarts. |
 | REL-07 | P1 | Done locally | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. 2026-12-16 kind generation deltas `{'rel-07-api': 1}` |
-| REL-08 | P1 | In progress | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. |
+| REL-08 | P1 | Done locally | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. 2026-12-16 kind verified both values and one revision for rel-08-api. |
 | REL-09 | P1 | Done locally | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. 2026-12-16 kind generation deltas `{'rel-09-sts': 1, 'rel-09-ds': 1}` |
 | REL-10 | P0 | In progress | Rotate synthetic Secret markers and exercise success and failure paths. | Confirm reload records exist. Neither old nor new values appear in dashboard, API responses, logs or captured alerts. |
 
@@ -150,6 +150,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-128 | P1 (FIXED 2026-12-16) | A shared Deployment received two patches for overlapping ConfigMap and Secret edits. | Change 41aa77f combined both hashes. REL-08 verified both values with one generation change on kind. | TEST-07 |
 | ISS-123 | P0 High (FIXED 2026-12-16) | The original crashloop policy prohibited restarts and could mask a dry-run regression. | A permitted preview and a policy refusal now require different audit decisions. A separate permitted repair must delete its fixture. [Local kind evidence](../docs/plans/PLAN-008-e2e-safety.md#evidence) | [PLAN-008](../scripts/e2e-safety.sh) |
 | ISS-122 | P1 Medium (FIXED 2026-12-16) | The source chart defaults to an older image. The release workflow now pins the published digest in the chart artifact. Helm returned before the node was ready, so verification now waits for both rollouts and all pods. | [Clean install](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714104052) verified the signature and both live roles against the digest. | [Verifier](../scripts/verify-release.sh), [artifact](STATUS.md#verified-release) |
 | ISS-119 | P1 Medium (FIXED 2026-12-15) | Synthetic backlog checks passed on 2026-12-15. Real API pressure, resource use and failover recovery remain unmeasured. | Measured 60 persistent findings in 30 minutes at 10.00 status updates per second. Detection p95 was 4.46 ms. Leader and watcher recovery took 15.00 and 15.01 seconds respectively. Pod identities and specs were unchanged. [Scale log](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49597934729/job/152732923933) | [Burst test](../internal/kube/watch_queue_test.go), [validation plan](STATUS.md#scale-validation) |

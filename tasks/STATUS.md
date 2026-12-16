@@ -2,7 +2,7 @@
 
 Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
-[TEST-07](ISSUES.md#reloader-e2e-tests) passed six of ten cases locally on 2026-12-16. REL-10 stopped at the pod environment check. Three cases remain unrun. All seven safety scenarios passed and both clusters were removed.
+[TEST-07](ISSUES.md#reloader-e2e-tests) passed seven of ten cases locally on 2026-12-16. All seven safety scenarios passed. The disposable clusters were removed.
 
 [User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
 
@@ -10,10 +10,9 @@ Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 **TEST-02 and ISS-125** have a passing local approval regression. The Helm scenario now revokes scope after failover and checks the audit and Job list. Live confirmation is pending.
 
-**ISS-128 and ISS-129** have local regressions for duplicate restarts and
-lost work after leader replacement. The first retry stopped at the duplicate
-patch regression before kind creation. Both fixes require a fresh image
-built by the [remaining cases](../docs/wiki/08-testing.md#reloader-checks).
+**ISS-128** closed locally after REL-08 confirmed one revision with both
+updated values. **ISS-129** remains open after the REL-06 timeout.
+REL-05 and REL-10 stopped at the same API response parsing step.
 
 ## Changes since v1.0.0
 
