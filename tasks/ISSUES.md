@@ -94,7 +94,7 @@ Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852
 | REL-06 | P0 | Pending | Replace the leader during a rollout. | Old leader stops dispatching. Verify the new leader handles remaining work without duplicate or overlapping restarts. |
 | REL-07 | P1 | Done locally | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. 2026-12-16 kind generation deltas `{'rel-07-api': 1}` |
 | REL-08 | P1 | Pending | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. |
-| REL-09 | P1 | Pending | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. |
+| REL-09 | P1 | Done locally | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. 2026-12-16 kind generation deltas `{'rel-09-sts': 1, 'rel-09-ds': 1}` |
 | REL-10 | P0 | In progress | Rotate synthetic Secret markers and exercise success and failure paths. | Confirm reload records exist. Neither old nor new values appear in dashboard, API responses, logs or captured alerts. |
 
 ## User documentation
