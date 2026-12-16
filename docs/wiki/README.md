@@ -1,6 +1,6 @@
 # Auto-Agent Wiki
 
-**New here?** Start with the complete guide: [docs/GUIDE.md](../GUIDE.md) (concepts, local try-out, deploy, dashboard, API, operations, troubleshooting, architecture, development).
+**New here?** [Start with an example and choose a path](01-overview.md). For the full guide see [docs/GUIDE.md](../GUIDE.md) (concepts, local try-out, deploy, dashboard, API, operations, troubleshooting, architecture, development).
 
 For an existing installation, start with the [upgrade checklist](../GUIDE.md#45-upgrade-and-uninstall), [safety guide](05-safety.md) and [project status](../../tasks/STATUS.md).
 

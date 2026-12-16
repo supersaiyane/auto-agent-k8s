@@ -2,20 +2,19 @@
 
 [Resume here](#open-work) · [Staging](#staging-and-rollout) · [Tests](#safety-and-reliability-tests) · [Reloader](#reloader-e2e-tests) · [User documentation](#user-documentation) · [Development](#development-roadmap) · [Fixed](#fixed) · [Closed by decision](#closed-by-decision)
 
-**Paused on 2026-12-16.** Priorities and sequence are proposed. No developer,
-test run, rollout date or release has been assigned to this backlog.
+**Local work resumed on 2026-12-16.** Keep commits local until the backlog is complete. Record live evidence separately from offline checks.
 
 | Register | Measured from the rows below |
 | --- | --- |
 | Open review findings | 0 |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
-| Future work | 27 total, 22 pending, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 1 done, 21 pending, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
 
-**Resume with STG-01.** The first engineering task is TEST-01. Keep workload
+**Staging starts with STG-01.** The first engineering task is TEST-01. Keep workload
 fixes and node remediation off for the pilot. Production rollout requires a
 separate decision.
 
@@ -93,7 +92,7 @@ Link each walkthrough from the wiki index and identify the release it covers.
 
 | ID | Priority | State | Deliverable | Completion criteria |
 | --- | --- | --- | --- | --- |
-| DOC-01 | P1 | Pending | Start here | Explain what Auto-Agent watches, when it helps, when to leave repairs off and what still needs an operator. Define Kubernetes terms as they appear. Link paths for trying, installing and operating it. |
+| DOC-01 | P1 | Done | Start here | Explain what Auto-Agent watches, when it helps, when to leave repairs off and what still needs an operator. Define Kubernetes terms as they appear. Link paths for trying, installing and operating it. 2026-12-16 local review checked the [first incident](../docs/wiki/01-overview.md) against dry-run defaults and verified the wiki links. |
 | DOC-02 | P1 | Pending | Choose and install | Compare a local kind trial, Helm, raw manifests and the deployment script. For each applicable path show prerequisites, context checks, permissions, commands, expected output, dry-run verification, upgrade, rollback and cleanup. Explain which resources remain. |
 | DOC-03 | P1 | Pending | Searchable feature index and individual instructions | Map every [feature and detector](../docs/wiki/23-feature-status.md) to a page or section. For each, describe the problem, when to use or avoid it, defaults, dependencies, permissions, affected resources and limitations. Distinguish released, source-only and planned features. |
 | DOC-04 | P1 | Pending | Enable features on an existing cluster | For every configurable feature and integration, show the exact supported Helm values, manifest, policy or dashboard steps. Include example inputs, secret references, how to apply changes, verify results and disable or undo them. Label automatic checks and guided-only actions. |

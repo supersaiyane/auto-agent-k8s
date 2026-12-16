@@ -4,7 +4,7 @@ Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 [TEST-07](ISSUES.md#reloader-e2e-tests) now includes ten pending reloader scenarios, a dedicated Make target and a menu option.
 
-[User documentation](ISSUES.md#user-documentation) is pending. DOC-01 through DOC-06 cover first use, deployment, feature setup and walkthrough testing.
+[User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
 
 ## Changes since v1.0.0
 
@@ -173,7 +173,7 @@ runs alongside Helm and raw tests and is required for image publication.
 
 ## Remaining work
 
-Paused on 2026-12-16. The [project tracker](ISSUES.md#open-work) records
+Local work resumed on 2026-12-16. The [project tracker](ISSUES.md#open-work) records
 the staging sequence, remaining safety tests and deferred development.
 Resume with STG-01. The [post-release CI run](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49724783989)
 confirmed the first PLAN-008 scenarios and clean installation.

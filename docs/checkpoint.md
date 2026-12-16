@@ -87,7 +87,7 @@ On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documenta
 
 ## Next action
 
-Wait for the owner to resume. Start with [STG-01](../tasks/ISSUES.md#staging-and-rollout)
+Local work resumed on 2026-12-16. Keep commits local. Use [STG-01](../tasks/ISSUES.md#staging-and-rollout)
 for the supervised dry-run pilot. The first engineering scenario is
 [TEST-01](../tasks/ISSUES.md#safety-and-reliability-tests). The
 [development roadmap](../tasks/ISSUES.md#development-roadmap) remains deferred.
