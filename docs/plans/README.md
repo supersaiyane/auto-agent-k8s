@@ -4,6 +4,11 @@ The [v1.1.0 staging checklist](../releases/v1.1.0.md) covers the current
 release. Use the [feature inventory](../wiki/23-feature-status.md) for test
 references and the [findings tracker](../../tasks/ISSUES.md) for defects.
 
+## Safety test expansion
+
+[PLAN-008](PLAN-008-e2e-safety.md) adds separate dry-run, refusal and
+permitted repair tests. The first scenarios passed on local kind. Lease interruption, policy changes and API recovery remain follow-up work.
+
 ## Delivered work
 
 | Plan | Delivered scope | Boundary |

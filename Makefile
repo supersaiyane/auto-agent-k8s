@@ -8,7 +8,7 @@ TOOLS_BIN             := $(CURDIR)/bin/tools
 # Ratchet base for lint: only code changed since BASE is held to golangci-lint.
 BASE                  ?= origin/master
 
-.PHONY: build test lint vet docker push helm-install clean tools vuln check-writing helm-lint verify verify-full lint-shell ui-test e2e e2e-raw manifests check-manifests coverage-check changelog mutation
+.PHONY: build test lint vet docker push helm-install clean tools vuln check-writing helm-lint verify verify-full lint-shell ui-test e2e e2e-raw e2e-safety test-safety manifests check-manifests coverage-check changelog mutation
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
@@ -74,6 +74,15 @@ ui-test:
 
 e2e: ui-test
 	sh scripts/e2e-kind.sh
+
+# PLAN-008. Local regression tests need no Docker. The live target owns a fresh kind cluster.
+test-safety:
+	sh scripts/test-e2e-cluster.sh
+	sh scripts/test-e2e-safety.sh
+	go test -race -count=1 -tags kindsafety -run '^TestSafety' ./internal/kube
+
+e2e-safety: test-safety
+	sh scripts/e2e-safety.sh
 
 # The generated raw manifests on their own kind cluster (ISS-050).
 e2e-raw:

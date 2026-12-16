@@ -35,14 +35,14 @@ done
 chmod +x "$tmp"/*
 export PATH="$tmp:$PATH"
 errors=0
-for script in scripts/e2e-kind.sh scripts/e2e-raw.sh; do
+for script in scripts/e2e-kind.sh scripts/e2e-raw.sh scripts/e2e-safety.sh; do
   for scenario in collision unavailable failed-create downstream keep replaced; do
     : > "$TRACE"
     echo untouched > "$tmp/user-config"
     keep=0
     if [ "$scenario" = keep ]; then keep=1; fi
     result=0
-    KEEP=$keep SCENARIO=$scenario KUBECONFIG="$tmp/user-config" "${TEST_SHELL:-sh}" "$script" > "$tmp/out" 2>&1 || result=$?
+    CASE=all KEEP=$keep SCENARIO=$scenario KUBECONFIG="$tmp/user-config" "${TEST_SHELL:-sh}" "$script" > "$tmp/out" 2>&1 || result=$?
     expected='get clusters'
     case "$scenario" in
       collision|unavailable) ;;
@@ -84,4 +84,4 @@ RUN
   fi
 done
 [ "$errors" = 0 ] || exit 1
-echo "PASS: both E2E entry points protect existing clusters and caller configuration"
+echo "PASS: all E2E entry points protect existing clusters and caller configuration"

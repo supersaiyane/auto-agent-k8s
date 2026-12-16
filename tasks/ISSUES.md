@@ -2,8 +2,8 @@
 
 [Open work](#open-work) · [Fixed](#fixed) · [Closed by decision](#closed-by-decision) · [Validation](STATUS.md#validation)
 
-Reviewed 2026-12-16 against [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25) and the release readiness recheck.
-Measured from 122 entries below, 0 outstanding, 118 recorded fixed and 4 closed by decision.
+Reviewed 2026-12-16. PLAN-008 follows the v1.1.0 release.
+Measured from 123 entries below, 0 outstanding, 119 recorded fixed and 4 closed by decision.
 Historical fixes retain their original evidence and dates. The review did not retest each historical fix.
 
 ## Open work
@@ -28,6 +28,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-123 | P0 High (FIXED 2026-12-16) | The original crashloop policy prohibited restarts and could mask a dry-run regression. | A permitted preview and a policy refusal now require different audit decisions. A separate permitted repair must delete its fixture. [Local kind evidence](../docs/plans/PLAN-008-e2e-safety.md#evidence) | [PLAN-008](../scripts/e2e-safety.sh) |
 | ISS-122 | P1 Medium (FIXED 2026-12-16) | The source chart defaults to an older image. The release workflow now pins the published digest in the chart artifact. Helm returned before the node was ready, so verification now waits for both rollouts and all pods. | [Clean install](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714104052) verified the signature and both live roles against the digest. | [Verifier](../scripts/verify-release.sh), [artifact](STATUS.md#verified-release) |
 | ISS-119 | P1 Medium (FIXED 2026-12-15) | Synthetic backlog checks passed on 2026-12-15. Real API pressure, resource use and failover recovery remain unmeasured. | Measured 60 persistent findings in 30 minutes at 10.00 status updates per second. Detection p95 was 4.46 ms. Leader and watcher recovery took 15.00 and 15.01 seconds respectively. Pod identities and specs were unchanged. [Scale log](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49597934729/job/152732923933) | [Burst test](../internal/kube/watch_queue_test.go), [validation plan](STATUS.md#scale-validation) |
 | ISS-121 | P1 Medium (FIXED 2026-12-15) | Raw deployment was absent from publication checks. Added an independent raw job to the image dependencies on 2026-12-15. | [Deliberate raw failure](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49598575569) skipped an inert image job using the same dependency condition. The normal master push passed raw teardown and published the image. [Push evidence](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49601005644) | [CI](../.github/workflows/ci.yaml), [raw test](../scripts/e2e-raw.sh) |

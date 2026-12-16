@@ -78,10 +78,12 @@
 | 2026-12-15 | ISS-119 | Fixed | Measured 60 persistent findings in 30 minutes at 10.00 status updates per second. Detection p95 was 4.46 ms. Leader and watcher recovery took 15.00 and 15.01 seconds respectively. Pod identities and specs were unchanged. | [Scale log](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49597934729/job/152732923933) |
 | 2026-12-16 | ISS-122 | Fixed | Wait for each role before comparing the signed digest. The downloaded release chart passed a fresh install. | [Verified release](../tasks/STATUS.md#verified-release) |
 | 2026-12-16 | v1.1.0 | Staging in dry-run | Release packaging, staging checks and implementation status. Future development deferred. | [Release instructions](releases/v1.1.0.md), [plans](plans/README.md) |
+| 2026-12-16 | ISS-123 | Fixed | Local kind confirmed each safety decision and pod state. The runner removed the disposable cluster. | [PLAN-008 evidence](plans/PLAN-008-e2e-safety.md#evidence) |
 
 ## Next action
 
-All [review findings](../tasks/ISSUES.md) have resolutions. Start a supervised
+Review the [remaining safety scenarios](plans/PLAN-008-e2e-safety.md#follow-up-coverage).
+For v1.1.0, start a supervised
 dry-run pilot using the [verified release](../tasks/STATUS.md#verified-release)
 and the [upgrade checklist](GUIDE.md#45-upgrade-and-uninstall). Check event
 quality, resource usage and proposed actions against representative workloads.

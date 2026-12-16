@@ -15,8 +15,8 @@ NS_TEST="default"
 WAIT_SECONDS="${WAIT_SECONDS:-240}"
 # CHART lets a broken copy of the chart prove the RBAC check can fail.
 CHART="${CHART:-charts/auto-agent}"
-# MODE=fix exists to prove this test can fail: in fix mode the agent deletes
-# the crasher, so the UID check below must report FAIL.
+# The crasher policy also blocks deletion. Run make e2e-safety to test
+# permitted dry-run and live repair independently of the policy refusal.
 MODE="${MODE:-dry-run}"
 # Time allowed after detection for a handler to act before the UID check.
 SETTLE_SECONDS="${SETTLE_SECONDS:-30}"

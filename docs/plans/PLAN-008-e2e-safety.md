@@ -1,0 +1,81 @@
+# PLAN-008 | Remediation safety tests
+
+**First scenarios verified locally on 2026-12-16.** The Helm smoke test disables restarts
+for its crashing pod. A surviving pod can mean either a policy refusal or
+dry-run. The independent runner requires a matching audit and checks the
+object state for each decision. It uses a fresh kind cluster with test
+credentials, isolated namespaces and node remediation disabled.
+
+## Run locally
+
+From the repository root, use a machine with Go, Docker, kind, kubectl,
+Helm and access to the build images. The safety target is independent of
+the browser, full Helm and raw smoke suites.
+
+```sh
+make test-safety
+docker info
+make e2e-safety
+# Run a single live case after a failure
+make e2e-safety CASE=policy
+```
+
+The offline target exercises the real handler with fake Kubernetes clients
+and checks script orchestration with stub commands. It cannot prove cluster
+permissions, informer delivery or forwarding to a controller.
+
+## First scenarios
+
+| CASE | Setup | Required evidence |
+| --- | --- | --- |
+| dry-run | A matching policy permits a restart and limits attempts | Unblocked simulated delete, same UID and spec, no ledger reservation |
+| policy | Fix mode, restart denied by matching policy | Policy-specific blocked decision, original pod intact |
+| scope | Watched namespace outside the fix scope | Suggestion with the scope reason, original pod intact |
+| repair | Fix mode, eligible standalone pod | One successful delete audit and Kubernetes NotFound for the pod |
+| rbac | Revoke the node agent write binding in a fixable namespace | Forbidden delete failure and original pod intact |
+| corrupt | Capped policy with invalid ledger data | Invalid budget refusal and original pod intact |
+| missing | Capped policy without its budget ConfigMap | Budget read refusal and original pod intact |
+
+Each case uses a distinct pod. The repair fixture has no controller, so
+this checks deletion and duplicate suppression, not application recovery.
+Only initial scheduling may change a preserved spec. The observation window
+is configured for ten seconds after the expected audit and state agree.
+A timeout, missing audit, repeated decision or wrong result fails the run.
+A typo in CASE stops before creating a cluster. The full sequence deletes
+the dry-run fixture before enabling fix mode. Ledger faults run last.
+Never point these fixtures at a shared environment. See [cluster ownership](../GUIDE.md#isolated-test-clusters).
+
+## Follow-up coverage
+
+Use existing [live tests](../../tasks/STATUS.md#remote-verification) for
+last-slot contention, approval replay, leadership changes, upgrades and
+teardown. Next, interrupt a live action during lease loss, change policy
+while approval is pending, and test API recovery without duplicate writes.
+Then cover rollback, HPA coexistence, circuit breaker recovery, reloads,
+PVC constraints, integration outages, redaction and release migration.
+Keep extended soak and Kubernetes and architecture compatibility runs
+separate from fast feedback. These follow-ups are proposed work.
+
+## Evidence
+
+The local `make e2e-safety` run on 2026-12-16 passed all 7
+cases on kind with Kubernetes v1.35.0.
+The runner confirmed each decision and pod state, then removed the test
+cluster. The RBAC case passed because Kubernetes refused the delete.
+These results cover post-release [ISS-123](../../tasks/ISSUES.md#fixed).
+
+| Case | Observed audit | Measured evidence check time |
+| --- | --- | ---: |
+| dry-run | simulated | 18.08 s |
+| policy | blocked | 28.11 s |
+| scope | suggested | 24.11 s |
+| repair | success | 24.10 s |
+| rbac | failed | 26.10 s |
+| corrupt | blocked | 28.12 s |
+| missing | blocked | 30.13 s |
+
+Times cover the evidence checks, including the observation window. They
+exclude the image build, cluster setup and cleanup.
+
+Local log SHA-256 for `auto-agent-safety.log` is
+`673088a36b88a152e20fbf7d5d71297c9b3113c5415b06d70b8825625a3813f6`.

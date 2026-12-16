@@ -139,11 +139,15 @@ token the API returns 503. Keep node remediation disabled during the pilot.
 
 **Run local E2E before pushing** when Docker Desktop is reachable.
 Use `docker info` to check access, then run `make e2e e2e-raw` from the
-repository root. The Helm target includes the dashboard test. GitHub repeats
+repository root. The Helm target includes the dashboard test. GitHub runs the safety suite and
 both installation paths on the pushed revision and verifies the signed
 artifact on a clean cluster after publication.
 
-**Use disposable kind clusters only.** Both E2E targets require a fresh
+[PLAN-008](docs/plans/PLAN-008-e2e-safety.md) adds independent remediation
+checks. Run `make test-safety` without Docker and `make e2e-safety` on kind.
+To repeat a single live scenario, use `make e2e-safety CASE=policy`.
+
+**Use disposable kind clusters only.** All E2E targets require a fresh
 cluster name and use a temporary kubeconfig. Follow [isolated test clusters](docs/GUIDE.md#isolated-test-clusters)
 before running them.
 
@@ -278,7 +282,7 @@ leader change does not lose it (ADR-003).
 | [Master verification at ba5f142](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49601005644) | Passed race tests, lint, dependency scan, Helm checks, dashboard tests and kind end-to-end tests |
 | Statement coverage in that run | Measured 95.1% excluding the HTTP test helper, 94.8% overall. The [coverage script](scripts/coverage-check.sh) enforces package and strict-function floors |
 | Mutation testing in that run | All 198 measured mutations detected across the selected packages and functions |
-| [Image workflow](.github/workflows/ci.yaml) | Eligible branch and tag pushes run a separate image job after verification, Helm and raw deployment tests and mutation tests. Check its result for publication and signing |
+| [Image workflow](.github/workflows/ci.yaml) | Eligible branch and tag pushes run a separate image job after verification, Helm, raw deployment, safety and mutation tests. Check its result for publication and signing |
 
 ## Upcoming features
 

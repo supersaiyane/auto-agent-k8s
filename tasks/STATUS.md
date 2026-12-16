@@ -158,11 +158,20 @@ Published reference from the push log for `d944363`:
 ghcr.io/supersaiyane/auto-agent-k8s@sha256:0e57e9dac69efe550d8a41a16cefe9f32cc75846d136173ea54d685feba806d5
 ```
 
+### PLAN-008 local safety verification
+
+On 2026-12-16, `make e2e-safety` passed the offline race tests, runner
+checks and live kind scenarios. The [measured results](../docs/plans/PLAN-008-e2e-safety.md#evidence)
+cover an allowed preview, a policy refusal, scope enforcement, an applied
+delete, revoked authorization and invalid or missing policy storage.
+The cluster was removed. These checks follow v1.1.0. The CI safety job
+runs alongside Helm and raw tests and is required for image publication.
+
 ## Remaining work
 
-Start in dry-run with a supervised pilot. See the [single findings tracker](ISSUES.md#open-work)
-for priorities, workarounds and acceptance tests. All tracked findings have resolutions.
-The [roadmap](../README.md#upcoming-features) lists separate feature proposals.
+Start with a supervised dry-run pilot. The [tracker](ISSUES.md#open-work)
+records resolved findings. The [remaining scenarios](../docs/plans/PLAN-008-e2e-safety.md#follow-up-coverage)
+are separate from the [product roadmap](../README.md#upcoming-features).
 
 ## Historical implementation notes
 

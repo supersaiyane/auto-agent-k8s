@@ -115,9 +115,10 @@ Clean up: `kind delete cluster`.
 
 #### Isolated test clusters
 
-**Use disposable clusters only.** Both runners refuse an existing name and
-use a temporary kubeconfig. The defaults are `auto-agent-e2e` for Helm and
-`auto-agent-raw` for raw manifests. On exit the runner compares the cluster
+**Use disposable clusters only.** All runners refuse an existing name and
+use a temporary kubeconfig. The defaults are `auto-agent-e2e` for Helm,
+`auto-agent-raw` for raw manifests and `auto-agent-safety` for the
+[remediation safety matrix](plans/PLAN-008-e2e-safety.md). On exit the runner compares the cluster
 CA with the one recorded at creation. If it cannot confirm a match, it
 leaves the cluster alone and reports failure. Avoid concurrent reuse of a
 name because the identity check and deletion are separate operations.
