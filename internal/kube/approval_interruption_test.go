@@ -62,3 +62,60 @@ func TestApprovalLossDuringDispatch(t *testing.T) {
 		t.Fatalf("late dispatch: %v %s", out, msg)
 	}
 }
+
+// TEST-03: distinguish an unavailable target read from a committed patch
+// whose response was lost. A new proposal must revalidate its original limit.
+func TestApprovalAPILoss(t *testing.T) {
+	for _, phase := range []string{"before-dispatch", "lost-response"} {
+		t.Run(phase, func(t *testing.T) {
+			h := storedHarness(t, testHPA())
+			ctx := context.Background()
+			kc := fakeOf(h)
+			id := queuedFix(t, h, hpaFinding(h.deps).Proposal)
+			outage := true
+			writes := 0
+			kc.PrependReactor("get", "horizontalpodautoscalers", func(kt.Action) (bool, runtime.Object, error) {
+				if outage && phase == "before-dispatch" {
+					return true, nil, context.DeadlineExceeded
+				}
+				return false, nil, nil
+			})
+			kc.PrependReactor("patch", "horizontalpodautoscalers", func(a kt.Action) (bool, runtime.Object, error) {
+				writes++
+				if outage && phase == "lost-response" {
+					handled, _, err := kt.ObjectReaction(kc.Tracker())(a)
+					if err != nil || !handled {
+						t.Fatalf("fake API did not apply the patch: %v", err)
+					}
+					return true, nil, context.DeadlineExceeded
+				}
+				return false, nil, nil
+			})
+			_, err := ApproveFix(ctx, h.deps, id, approver)
+			outage = false
+			restart(h)
+			result := onlyApproval(t, h.deps).Result
+			if phase == "before-dispatch" {
+				if !errors.Is(err, ErrApprovalStale) || result != "blocked" || writes != 0 || maxReplicas(t, h) != 4 {
+					t.Fatalf("unverified target: %v %s %d", err, result, writes)
+				}
+			} else if err != nil || result != "failed" || writes != 1 || maxReplicas(t, h) != 6 {
+				t.Fatalf("ambiguous result: %v %s %d", err, result, writes)
+			}
+			if _, err := ApproveFix(ctx, h.deps, id, approver); !errors.Is(err, ErrApprovalDecided) {
+				t.Fatalf("replayed request: %v", err)
+			}
+			fresh := queuedFix(t, h, hpaFinding(h.deps).Proposal)
+			_, err = ApproveFix(ctx, h.deps, fresh, approver)
+			if phase == "lost-response" && !errors.Is(err, ErrApprovalStale) {
+				t.Fatalf("did not re-read target: %v", err)
+			}
+			if phase == "before-dispatch" && err != nil {
+				t.Fatal(err)
+			}
+			if writes != 1 || maxReplicas(t, h) != 6 {
+				t.Fatalf("unexpected write count after recovery: %d", writes)
+			}
+		})
+	}
+}
