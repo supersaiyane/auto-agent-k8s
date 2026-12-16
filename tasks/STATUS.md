@@ -1,8 +1,8 @@
 # Status
 
-Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
+Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
-[TEST-07](ISSUES.md#reloader-e2e-tests) passed seven of ten cases locally on 2026-12-16. All seven safety scenarios passed. The disposable clusters were removed.
+[TEST-07](ISSUES.md#reloader-e2e-tests) 8/10 reloader cases passed across local kind runs through 2026-12-17. CI confirmation is pending. All seven safety scenarios passed. The disposable clusters were removed.
 
 [User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
 
@@ -11,10 +11,8 @@ Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 **TEST-02 and ISS-125** have a passing local approval regression. The Helm scenario now revokes scope after failover and checks the audit and Job list. Live confirmation is pending.
 
 **ISS-128** closed locally after REL-08 confirmed one revision with both
-updated values. **ISS-129** remains open after the REL-06 timeout.
-REL-05 and REL-10 stopped at the same API response parsing step.
-The v3 runner fixes blank-line parsing, checks standby identity and
-retries just these three open cases. A fresh kind run is required.
+updated values. REL-10 passed synthetic Secret rotation and recovery.
+ISS-127 still requires broader audit and export verification.
 
 ## Changes since v1.0.0
 
