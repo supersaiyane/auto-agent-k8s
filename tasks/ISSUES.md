@@ -86,7 +86,7 @@ Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852
 
 | Scenario | Priority | State | Setup | Pass condition |
 | --- | --- | --- | --- | --- |
-| REL-01 | P0 | Pending | Change a key shared by three Deployments. | Each rolls once. Each rollout finishes healthy before the next begins. |
+| REL-01 | P0 | Done locally | Change a key shared by three Deployments. | Each rolls once. Each rollout finishes healthy before the next begins. 2026-12-16 kind generation deltas `{'rel-01-a': 1, 'rel-01-b': 1, 'rel-01-c': 1}` |
 | REL-02 | P0 | Pending | Change only an unused key in a ConfigMap with explicit key references. | Pod UIDs and workload revisions stay unchanged beyond the debounce window. |
 | REL-03 | P0 | Pending | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. |
 | REL-04 | P0 | Done locally | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. 2026-12-16 kind generation deltas `{'rel-04-api': 1}` |
