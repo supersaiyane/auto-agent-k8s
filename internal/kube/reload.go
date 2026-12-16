@@ -431,11 +431,13 @@ func (r *Reloader) verifyReload(ctx context.Context, w *wave) (done, ok bool, de
 			countAPIError(err, "deployments", ns)
 			return rolloutDone(false, timedOut, "could not read the Deployment")
 		}
-		if isRolloutStuck(d) {
+		if d.Status.ObservedGeneration >= d.Generation && isRolloutStuck(d) {
 			return true, false, "the rollout passed its progress deadline"
 		}
 		want := valueOr(d.Spec.Replicas, 1)
-		healthy := d.Status.ObservedGeneration >= d.Generation && d.Status.UpdatedReplicas == want && d.Status.AvailableReplicas == want
+		// During a surge the old ReplicaSet can supply all available pods.
+		healthy := d.Status.ObservedGeneration >= d.Generation && d.Status.Replicas == want &&
+			d.Status.UpdatedReplicas == want && d.Status.ReadyReplicas == want && d.Status.AvailableReplicas == want
 		return rolloutDone(healthy, false, fmt.Sprintf("%d/%d updated and available", d.Status.AvailableReplicas, want))
 	case "StatefulSet":
 		s, err := r.deps.Client.AppsV1().StatefulSets(ns).Get(ctx, wl.Name, metav1.GetOptions{})

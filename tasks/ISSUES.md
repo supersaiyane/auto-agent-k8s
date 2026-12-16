@@ -6,7 +6,7 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 0 |
+| Open review findings | 1 verifying |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
 | Roadmap | 27 total, 1 done, 21 pending, 2 awaiting decisions and 3 deferred proposals |
 
@@ -23,6 +23,12 @@ separate decision.
 | [v1.1.0](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.1.0) | [Release CI](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49717997631) published the signed image, pinned chart, checksums and SBOM. |
 | [PLAN-008 first scenarios](../docs/plans/PLAN-008-e2e-safety.md#evidence) | Local kind and [CI](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49724783989/job/153178072250) passed preview, refusal, scope, repair, RBAC and ledger faults. This work followed v1.1.0 at [031f442](https://github.com/supersaiyane/auto-agent-k8s/commit/031f442c556bd3b0b05509b5af407a6f82b1c328). |
 | [Load and recovery](STATUS.md#scale-validation) | Synthetic status traffic passed. Representative application density, integrations and in-flight repair recovery still need evidence. |
+
+### Findings awaiting verification
+
+| ID | Priority and state | Observation | Verification |
+| --- | --- | --- | --- |
+| ISS-124 | P0 VERIFYING | During a Deployment surge, the old pod satisfied availability while its replacement was unready. The next consumer restarted early. | 2026-12-16: TestReload_WaitsForOldReplicaToExit reproduced both patches before the change and passed after checking total and ready replicas. The kube race suite passed. Confirm on kind with REL-01 and REL-05. |
 
 ## Staging and rollout
 

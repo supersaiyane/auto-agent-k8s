@@ -53,7 +53,7 @@ func deployUsing(name string, spec corev1.PodSpec, mut func(*appsv1.Deployment))
 	one := int32(1)
 	d := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default", Generation: 1},
 		Spec:   appsv1.DeploymentSpec{Replicas: &one, Template: corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"app": name}}, Spec: spec}},
-		Status: appsv1.DeploymentStatus{ObservedGeneration: 1, UpdatedReplicas: 1, AvailableReplicas: 1}}
+		Status: appsv1.DeploymentStatus{ObservedGeneration: 1, Replicas: 1, ReadyReplicas: 1, UpdatedReplicas: 1, AvailableReplicas: 1}}
 	if mut != nil {
 		mut(d)
 	}
@@ -443,5 +443,35 @@ func TestDetectRollouts(t *testing.T) {
 	disc.Resources[0].APIResources = append(disc.Resources[0].APIResources, metav1.APIResource{Name: "rollouts"})
 	if !DetectRollouts(disc) {
 		t.Fatal("rollouts served: detected")
+	}
+}
+
+func TestReload_WaitsForOldReplicaToExit(t *testing.T) {
+	h := newReloadHarness(t, reloadCfg,
+		deployUsing("a", envSpec("app", "level"), func(d *appsv1.Deployment) {
+			// The old replica is still serving. The replacement is not ready.
+			d.Status.Replicas = 2
+			d.Status.ReadyReplicas = 1
+		}),
+		deployUsing("b", envSpec("app", "level"), nil))
+	h.r.configMapChanged(cmap(map[string]string{"level": "old"}), cmap(map[string]string{"level": "new"}))
+	h.advance(11 * time.Second)
+	h.advance(time.Second)
+	if got := h.patches(); len(got) != 1 || got[0] != "deployments/a" {
+		t.Fatalf("advanced during surge: %v", got)
+	}
+	ctx := context.Background()
+	client := h.kc.AppsV1().Deployments("default")
+	d, err := client.Get(ctx, "a", metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Status.Replicas = 1
+	if _, err := client.UpdateStatus(ctx, d, metav1.UpdateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Second)
+	if got := h.patches(); len(got) != 2 || got[1] != "deployments/b" {
+		t.Fatalf("did not resume after replacement: %v", got)
 	}
 }

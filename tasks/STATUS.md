@@ -6,6 +6,8 @@ Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 [User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
 
+**ISS-124** is awaiting live verification. The local reloader regression passed with the race detector. Verify surge readiness and a failed second Deployment in kind before closure.
+
 ## Changes since v1.0.0
 
 | Revision | What changed | Operator action |
