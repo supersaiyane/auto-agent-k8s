@@ -5,7 +5,7 @@
 Run `./run.sh 44` from the checkout with Docker, kind, kubectl, Make and Go.
 The runner creates a temporary cluster and runs two local clients against it.
 It transfers the Lease after a suspended Job is created. Check for one Job,
-one reservation, one successful audit and a refused replay. The next two cases simulate a read timeout and a lost response. Expect one Job per case after recovery. A failed response can still mean that the Job exists. The runner
+one reservation, one successful audit and a refused replay. The next two cases simulate a read timeout and a lost response. Expect one Job per case after recovery. A failed response can still mean that the Job exists. The final check forces two ConfigMap conflicts and verifies that a write succeeds only after the circuit breaker resets. The runner
 removes its cluster on exit. Use `make test-safety` for offline checks.
 
 ## Reloader checks

@@ -2,7 +2,7 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
-**TEST-01** on 2026-12-17 uncovered ISS-131. The HTTP approval now follows the leader term. Standby refusal, pending approval recovery and a simulated handoff passed under the race detector. Option 44 needs live evidence. TEST-03 passed offline on 2026-12-17. A read timeout used no budget. A lost write response kept its reservation and blocked a duplicate Job.
+**TEST-01** on 2026-12-17 uncovered ISS-131. The HTTP approval now follows the leader term. Standby refusal, pending approval recovery and a simulated handoff passed under the race detector. Option 44 needs live evidence. TEST-03 passed offline on 2026-12-17. A read timeout used no budget. A lost write response kept its reservation and blocked a duplicate Job. TEST-06 passed the offline conflict and reset probe on 2026-12-17. Live evidence remains pending.
 
 [TEST-07](ISSUES.md#reloader-e2e-tests) 10/10 reloader cases passed across local kind runs through 2026-12-17. The e2e-reloader job must pass before image publication. Its first CI run is pending. All seven safety scenarios passed. The disposable clusters were removed.
 

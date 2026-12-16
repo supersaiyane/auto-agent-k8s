@@ -13,6 +13,7 @@ import (
 
 	batch "k8s.io/api/batch/v1"
 	core "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes"
@@ -24,6 +25,7 @@ import (
 	"github.com/supersaiyane/auto-agent-k8s/internal/events"
 	"github.com/supersaiyane/auto-agent-k8s/internal/leader"
 	"github.com/supersaiyane/auto-agent-k8s/internal/policy"
+	"github.com/supersaiyane/auto-agent-k8s/internal/ratelimit"
 )
 
 // Pause after the API commits the Job but before the caller sees the response.
@@ -113,6 +115,7 @@ func recoveryCases(t *testing.T, a, b kubernetes.Interface, offline bool) {
 			return
 		}
 	}
+	t.Run("breaker", func(t *testing.T) { recoveryBreaker(t, a, b, offline) })
 }
 
 func recoveryTerm(t *testing.T, ctx context.Context, c kubernetes.Interface, ns, id string) context.Context {
@@ -280,4 +283,65 @@ func runRecovery(t *testing.T, a, b kubernetes.Interface, offline bool, phase st
 		t.Fatalf("success audits: %d", audits)
 	}
 	t.Log("Lease transferred with result pending, replay refused, one Job, one reservation and one successful audit")
+}
+
+// TEST-06 uses an existing ConfigMap to force two API conflicts. Remove the
+// conflict while the breaker is open so an early retry would actually succeed.
+func recoveryBreaker(t *testing.T, a, b kubernetes.Interface, offline bool) {
+	ctx := t.Context()
+	const ns = "repair-breaker"
+	_, err := a.CoreV1().Namespaces().Create(ctx, &core.Namespace{ObjectMeta: meta.ObjectMeta{Name: ns}}, meta.CreateOptions{})
+	mustCreate(t, err)
+	maps := a.CoreV1().ConfigMaps(ns)
+	witness := b.CoreV1().ConfigMaps(ns)
+	cm := &core.ConfigMap{ObjectMeta: meta.ObjectMeta{Name: "probe", Namespace: ns}}
+	_, err = maps.Create(ctx, cm, meta.CreateOptions{})
+	mustCreate(t, err)
+	d := newFindingHarness(t).deps
+	t.Cleanup(d.Dedup.Stop)
+	d.Client = a
+	openGuardrails(d)
+	p := d.Policy()
+	p.WatchNamespaces, p.FixNamespaces, p.FixCeiling = policy.NamespaceSet(ns), policy.NamespaceSet(ns), policy.NamespaceSet(ns)
+	window := 5 * time.Second
+	if offline {
+		window = 500 * time.Millisecond
+	}
+	d.Breaker = ratelimit.NewCircuitBreaker(3, window)
+	attempts := 0
+	m := mutation{Namespace: ns, Workload: "deployment/probe", Reason: "RolloutStuck", ActionType: "rollback", Apply: func() error {
+		attempts++
+		probe := cm.DeepCopy()
+		probe.Data = map[string]string{"result": "recovered"}
+		_, err := maps.Create(ctx, probe, meta.CreateOptions{})
+		if attempts <= 2 && !apierrors.IsAlreadyExists(err) {
+			t.Fatalf("expected collision: %v", err)
+		}
+		return err
+	}}
+	check := func(want gateOutcome, count int) {
+		t.Helper()
+		out, msg := applyMutation(ctx, d, m)
+		if out != want || attempts != count || (want == gateBlocked && !strings.Contains(msg, "circuit breaker")) {
+			t.Fatalf("outcome %v, attempts %d: %s", out, attempts, msg)
+		}
+	}
+	check(gateFailed, 1)
+	check(gateFailed, 2)
+	check(gateBlocked, 2)
+	mustCreate(t, maps.Delete(ctx, cm.Name, meta.DeleteOptions{}))
+	check(gateBlocked, 2)
+	if _, err := witness.Get(ctx, cm.Name, meta.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("unexpected early recovery: %v", err)
+	}
+	err = wait.PollUntilContextTimeout(ctx, 25*time.Millisecond, 2*window, true, func(context.Context) (bool, error) { return !d.Breaker.IsTripped(ns, m.Workload), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(gateApplied, 3)
+	got, err := witness.Get(ctx, cm.Name, meta.GetOptions{})
+	if err != nil || got.Data["result"] != "recovered" {
+		t.Fatalf("missing probe after recovery: %v", err)
+	}
+	t.Log("Two API conflicts, two blocked attempts and one successful write after reset")
 }

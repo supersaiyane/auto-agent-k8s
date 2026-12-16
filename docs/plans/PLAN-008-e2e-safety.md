@@ -115,3 +115,11 @@ verification. A failed read must leave zero Jobs and reservations until a
 fresh approval succeeds. A timeout after creation must leave one Job and
 one reservation. A new proposal rechecks the target and hits the hourly
 limit. Both original approval IDs must refuse replay.
+
+## TEST-06
+
+Option 44 probes the repair gate with a ConfigMap in a separate namespace.
+Two creates fail because the object exists. The breaker blocks the third
+attempt. Removing the object must leave the fourth attempt blocked. After
+the five second window a second client verifies the successful write.
+The virtual clock test covers the exact reset boundary.
