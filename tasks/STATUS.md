@@ -2,7 +2,7 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
-[TEST-07](ISSUES.md#reloader-e2e-tests) 9/10 reloader cases passed across local kind runs through 2026-12-17. CI confirmation is pending. All seven safety scenarios passed. The disposable clusters were removed.
+[TEST-07](ISSUES.md#reloader-e2e-tests) 10/10 reloader cases passed across local kind runs through 2026-12-17. CI confirmation is pending. All seven safety scenarios passed. The disposable clusters were removed.
 
 [User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
 
@@ -13,6 +13,8 @@ Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 **ISS-128** closed locally after REL-08 confirmed one revision with both
 updated values. REL-10 passed synthetic Secret rotation and recovery.
 ISS-127 still requires broader audit and export verification.
+
+**ISS-129** closed for takeover by an existing standby during a ConfigMap rollout. REL-06 verified one revision per Deployment. Cold replacement and Secret handover were not tested.
 
 ## Changes since v1.0.0
 
