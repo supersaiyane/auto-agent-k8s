@@ -1,5 +1,13 @@
 # Testing Guide
 
+## Approval recovery
+
+Run `./run.sh 44` from the checkout with Docker, kind, kubectl, Make and Go.
+The runner creates a temporary cluster and runs two local clients against it.
+It transfers the Lease after a suspended Job is created. Check for one Job,
+one reservation, one successful audit and a refused replay. The runner
+removes its cluster on exit. Use `make test-safety` for offline checks.
+
 ## Reloader checks
 
 From the source checkout, run `./run.sh 41` for offline evidence checks,

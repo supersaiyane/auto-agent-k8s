@@ -119,3 +119,20 @@ func TestApprovalAPILoss(t *testing.T) {
 		})
 	}
 }
+
+func TestExpiredTermLeavesApprovalPending(t *testing.T) {
+	h := storedHarness(t, testHPA())
+	id := queuedFix(t, h, hpaFinding(h.deps).Proposal)
+	term, stop := context.WithCancel(t.Context())
+	stop()
+	if _, err := ApproveFix(term, h.deps, id, approver); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expired term: %v", err)
+	}
+	restart(h)
+	if v := onlyApproval(t, h.deps); v.State != approvalPending || maxReplicas(t, h) != 4 {
+		t.Fatalf("lost pending approval: %+v", v)
+	}
+	if _, err := ApproveFix(t.Context(), h.deps, id, approver); err != nil || maxReplicas(t, h) != 6 {
+		t.Fatalf("successor: %v", err)
+	}
+}

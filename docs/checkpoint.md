@@ -88,5 +88,5 @@ On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documenta
 ## Next action
 
 Local work resumed on 2026-12-16. Keep commits local. Use [STG-01](../tasks/ISSUES.md#staging-and-rollout)
-for the supervised dry-run pilot. [TEST-02](../tasks/ISSUES.md#safety-and-reliability-tests) passed on 2026-12-17. The Helm rerun closed ISS-130. Option 43 closed ISS-126 and ISS-127. All 130 review findings are resolved. The next P0 engineering check is TEST-01, losing leadership during an in-flight repair. The
+for the supervised dry-run pilot. [TEST-02](../tasks/ISSUES.md#safety-and-reliability-tests) passed on 2026-12-17. The Helm rerun closed ISS-130. Option 43 closed ISS-126 and ISS-127. ISS-131 closed on 2026-12-17 after the standby regression passed. Run option 44 for TEST-01 on kind. The
 [development roadmap](../tasks/ISSUES.md#development-roadmap) remains deferred.

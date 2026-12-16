@@ -94,6 +94,7 @@ menu() {
     row 41 Local 'Check reloader logic without Docker.' make test-reloader
     row 42 kind 'Test workload reloads in disposable kind.' make e2e-reloader
     row 43 kind 'Check autoscaler ownership and audit redaction.' make e2e-safety CASE=review
+    row 44 kind 'Check approval recovery during leader handoff.' make e2e-recovery
 }
 
 show_menu() {

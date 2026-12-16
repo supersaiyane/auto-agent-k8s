@@ -7,7 +7,7 @@
 | Register | Measured from the rows below |
 | --- | --- |
 | Open review findings | 0 |
-| Resolved findings | 130 total, 126 fixed and 4 closed by decision |
+| Resolved findings | 131 total, 127 fixed and 4 closed by decision |
 | Roadmap | 27 total, 8 done, 3 pending, 11 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
@@ -58,7 +58,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 
 | ID | Priority | State | Test next | Pass condition |
 | --- | --- | --- | --- | --- |
-| TEST-01 | P0 | In progress | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-16: TestApprovalLossDuringDispatch passed with fake clients. Live lease loss remains open. |
+| TEST-01 | P0 | In progress | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-16: TestApprovalLossDuringDispatch passed with fake clients. 2026-12-17: ISS-131 fixed. TestSafetyRecovery passed with fake Lease clients, one Job, one reservation and one successful audit. Run option 44 on kind before closure. |
 | TEST-02 | P0 | Done | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. 2026-12-17: Passed on kind. Revocation was audited, replay created no revoked Job and a new approval created one Job after restoration. The later original approval check failed separately under ISS-130. |
 | TEST-03 | P0 | In progress | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. 2026-12-16: TestApprovalAPILoss and TestBudgetPreviewFailureAndExpiry passed separately. Verify combined failures on kind. |
 | TEST-04 | P1 | In progress | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. Verify live recovery and escalation beyond the dedup window. |
@@ -154,6 +154,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 | --- | --- | --- | --- | --- |
 | ISS-127 | P1 (FIXED 2026-12-17) | Event history and audit details exposed synthetic credentials. | Option 43 verified masked new audit records, controller history and dashboard exports, and checked controller logs. Historical files and raw forensic bundles remain sensitive. | TEST-10 |
 | ISS-126 | P1 (FIXED 2026-12-17) | The scaler could act on stale ownership or limits after a slow metrics call. | Option 43 on kind verified blocked audits and unchanged Deployments for HPA scale-up, scale-down and a lowered policy ceiling. HPA creation and Deployment patching remain separate operations. | TEST-05 |
+| ISS-131 | P0 (FIXED 2026-12-17) | HTTP approvals could reach the queue on a standby after routing. | TestApprovalsAdapter reproduced the stale request. It now returns a conflict. TestExpiredTermLeavesApprovalPending verified the successor can claim the repair. Both passed under the race detector. | TEST-01 |
 | ISS-130 | P1 (FIXED 2026-12-17) | Shell assignment reused an already decided approval ID. | Explicit arguments in 60c9bab passed the signed request regression and full Helm run. One original Job, refused replay and stored approver confirmed after failover. | TEST-02 |
 | ISS-125 | P0 (FIXED 2026-12-17) | Out-of-scope approvals returned a generic stale-target reason. | TEST-02 on kind confirmed the denial reason, no revoked Job and exactly one fresh Job after scope restoration. | TEST-02 |
 | ISS-124 | P0 (FIXED 2026-12-17) | An old replica could let the next Deployment restart before the new one was ready. | The surge regression passed offline. REL-01 and REL-05 passed on kind. The third workload stayed unchanged during the stall. | TEST-07 |

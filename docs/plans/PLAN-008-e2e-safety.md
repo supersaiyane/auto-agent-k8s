@@ -99,3 +99,11 @@ exclude the image build, cluster setup and cleanup.
 
 Local log SHA-256 for `auto-agent-safety.log` is
 `673088a36b88a152e20fbf7d5d71297c9b3113c5415b06d70b8825625a3813f6`.
+
+## TEST-01
+
+Option 44 transfers a Kubernetes Lease while a Job creation response is
+held back. The successor reads the saved approval before the result arrives
+and refuses replay. The first client finishes recording the result and
+cannot dispatch another change. This exercises graceful cancellation.
+Abrupt process termination is outside this scenario.

@@ -233,6 +233,9 @@ func ApproveFix(ctx context.Context, deps *Deps, id, user string) (string, error
 	// applied. A crash after this point leaves an approved item with no
 	// result, which is never applied again; a failed write applies nothing.
 	err := a.updateQueue(deps, func() (bool, error) {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
 		p := a.items[id]
 		if p == nil {
 			return false, ErrApprovalUnknown
