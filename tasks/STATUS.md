@@ -8,7 +8,7 @@ Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 **ISS-124** closed after REL-01 and REL-05 confirmed sequential rollout and recovery on kind.
 
-**TEST-02 and ISS-125** passed on kind on 2026-12-17. The denied request was audited. After scope restoration, its replay created no Job and a fresh approval created exactly one. The subsequent original approval test reused the wrong ID (ISS-130). Cluster cleanup succeeded. The runner now passes approval IDs explicitly. Offline request checks passed. A full Helm rerun is pending.
+**TEST-02 and ISS-125** passed on kind on 2026-12-17. The denied request was audited. After scope restoration, its replay created no Job and a fresh approval created exactly one. **ISS-130** closed on the full Helm rerun. The original pending approval survived leader replacement, created one Job and refused replay. The ConfigMap recorded the approver. RBAC, webhook TLS and mirror checks passed. The runner removed its cluster.
 
 **ISS-128** closed locally after REL-08 confirmed one revision with both
 updated values. REL-10 passed synthetic Secret rotation and recovery.

@@ -6,21 +6,23 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 3 verifying |
-| Resolved findings | 127 total, 123 fixed and 4 closed by decision |
+| Open review findings | 2 verifying |
+| Resolved findings | 128 total, 124 fixed and 4 closed by decision |
 | Roadmap | 27 total, 6 done, 3 pending, 13 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
 
-**2026-12-17 approval run.** TEST-02 passed. The Helm suite stopped at ISS-130 and removed its cluster. Log `/tmp/auto-agent-approval.log` SHA-256 `b2dcefff082a3a8e15c8b6dce22d59b70b5c2de5e31692243afc04c8717143e9`.
+**2026-12-17 approval rerun.** Full Helm suite passed, including TEST-02, ISS-130, RBAC, TLS and image mirroring. Cluster removed. Log `/tmp/auto-agent-approval-v2.log` SHA-256 `d4f75c1ca97d899279e3f48b0a7ff4b53afc6c5b92a8c3d8aff84ba223e86ae3`.
+
+**Earlier approval run.** TEST-02 passed. The Helm suite stopped at ISS-130 and removed its cluster. Log `/tmp/auto-agent-approval.log` SHA-256 `b2dcefff082a3a8e15c8b6dce22d59b70b5c2de5e31692243afc04c8717143e9`.
 
 **Local kind run on 2026-12-16.** Option 6 passed dry-run, policy, scope,
 repair, RBAC, corrupt ledger and missing ledger checks. Both disposable
 clusters were removed. Option 42 results are recorded below.
 
-**Staging starts with STG-01.** Repeat `./run.sh 4` for ISS-130. Keep workload
+**Staging starts with STG-01.** Verify ISS-126 and ISS-127 on disposable kind. Keep workload
 fixes and node remediation off for the pilot. Production rollout requires a
 separate decision.
 
@@ -34,7 +36,6 @@ separate decision.
 
 | ID | Priority and state | Observation | Verification |
 | --- | --- | --- | --- |
-| ISS-130 | P1 VERIFYING | The Helm runner pressed an already decided ID instead of the original pending approval on macOS sh. | 2026-12-17: The offline signed-request regression reproduced two misdirected presses. Explicit ID arguments fixed both. Approval race checks passed. Require one original Job, replay refusal, stored identity and a complete Helm pass. |
 | ISS-126 | P1 VERIFYING | During metrics collection, a newly created HPA or a reduced policy ceiling could be missed. | 2026-12-16: TestScaleRechecksAfterMetrics reproduced competing writes in both directions and a stale ceiling. All passed after rechecking before the gate. Confirm on kind. HPA creation and a Deployment patch cannot be made atomic across resources. |
 | ISS-127 | P1 VERIFYING | Event history and audit details exposed synthetic credentials. | 2026-12-16: Mask known credential patterns on new events, restore, forwarding and audit writes. Package race tests passed. Verify live exports and review historical files separately. |
 
@@ -152,6 +153,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-130 | P1 (FIXED 2026-12-17) | Shell assignment reused an already decided approval ID. | Explicit arguments in 60c9bab passed the signed request regression and full Helm run. One original Job, refused replay and stored approver confirmed after failover. | TEST-02 |
 | ISS-125 | P0 (FIXED 2026-12-17) | Out-of-scope approvals returned a generic stale-target reason. | TEST-02 on kind confirmed the denial reason, no revoked Job and exactly one fresh Job after scope restoration. | TEST-02 |
 | ISS-124 | P0 (FIXED 2026-12-17) | An old replica could let the next Deployment restart before the new one was ready. | The surge regression passed offline. REL-01 and REL-05 passed on kind. The third workload stayed unchanged during the stall. | TEST-07 |
 | ISS-129 | P0 (FIXED 2026-12-17) | A standby discarded the ConfigMap change before takeover. | The existing standby resumed a matching ConfigMap rollout on kind. REL-06 verified a single revision per Deployment. Cold replacement and Secret handover remain outside this test. | TEST-07 |
