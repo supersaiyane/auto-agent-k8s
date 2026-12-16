@@ -14,6 +14,12 @@ Historical findings retain their original evidence. Future work is counted separ
 
 ## Open work
 
+**Local retry on 2026-12-16.** Both `./run.sh 42` and `./run.sh 6` passed
+their offline checks, including Go race tests. The Docker Desktop socket
+existed, but the sandbox denied access during `kind get clusters`.
+Neither live suite created a cluster. Rerun both from a Docker-enabled
+terminal and record each result before closing any live case.
+
 **Staging starts with STG-01.** The first engineering task is TEST-01. Keep workload
 fixes and node remediation off for the pilot. Production rollout requires a
 separate decision.
