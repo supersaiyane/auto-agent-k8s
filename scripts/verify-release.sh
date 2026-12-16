@@ -12,6 +12,11 @@ cosign verify --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref" >/dev/null
 create_test_cluster
 helm install auto-agent "$archive" -n auto-agent --create-namespace --wait --timeout 5m
+# Helm can return with a DaemonSet pod still inside maxUnavailable.
+for workload in deployment/auto-agent-controller daemonset/auto-agent; do
+  kubectl -n auto-agent rollout status "$workload" --timeout=180s
+done
+kubectl -n auto-agent wait --for=condition=Ready pods -l app.kubernetes.io/instance=auto-agent --timeout=120s
 kubectl -n auto-agent get pods -l app.kubernetes.io/instance=auto-agent -o json > "$test_dir/pods.json"
 python3 - "$ref" "$test_dir/pods.json" <<'PY'
 import json
@@ -27,7 +32,7 @@ for pod in pods:
     status, = [c for c in pod["status"]["containerStatuses"] if c["name"] == "agent"]
     image = status["imageID"].split("://")[-1]
     if not status["ready"] or agent["image"] != ref or image not in (ref, ref.split("@")[1]):
-        raise SystemExit(f"{role} not ready on signed digest: {image}")
+        raise SystemExit(f"{role} ready={status['ready']} spec={agent['image']} actual={image} expected={ref}")
     print(role, pod["metadata"]["name"], image)
     roles.add(role)
 if roles != {"controller", "node"}:
