@@ -8,11 +8,13 @@
 | --- | --- |
 | Open review findings | 0 |
 | Resolved findings | 131 total, 127 fixed and 4 closed by decision |
-| Roadmap | 27 total, 12 done, 3 pending, 7 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 13 done, 3 pending, 6 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
+
+**2026-12-17 option 46.** TEST-08 passed. The disposable cluster was removed. Log `/tmp/auto-agent-pvc-v2.log` SHA-256 `fec0dba2e526f223c2924b14254aa0fa098d1f0a9b0d26cb18acffee8aa97316`.
 
 **2026-12-17 first option 46 run.** 5 cases passed. Shrink and rejection timed out before the PVCs bound. The cluster was removed. The runner now binds by volume name and polls once per second for up to 60 seconds. Log `/tmp/auto-agent-pvc.log` SHA-256 `bcdeb406ef5c9a7a358f841d315fbb66abf8065679028182bb77358f58804a4b`.
 
@@ -55,7 +57,7 @@ access or persistent rollout failure. Preserve evidence and restore the reviewed
 | STG-01 | P0 | Pending | Select an isolated Linux AMD64 staging environment, representative workloads and test destinations. Verify the signature, digest and platform. | Record context, scope, approved operator, release revision and rollback procedure without secrets. |
 | STG-02 | P0 | Pending | After STG-01 install the pinned chart in dry-run with empty fix scope. Trigger a recoverable failure. | Both roles ready on the signed digest, API authentication enforced, correct preview, unchanged workload UID and spec, no unexpected writes. |
 | STG-03 | P0 | Pending | Observe leader failover, forbidden reads, API throttling, resource use and test alerts. | Save redacted logs and measurements. Compare findings against operator expectations and record discrepancies. |
-| STG-04 | P1 | Decision needed | Review the pilot and P0 test results before permitting a repair. | Record go or hold, scope and rollback criteria. If approved, demonstrate a supervised repair and recovery on a disposable workload. |
+| STG-04 | P1 | Decision needed | Review the pilot and P0 test results before permitting a repair. | Record go or hold, scope and rollback criteria. If approved, demonstrate a supervised repair and recovery on a disposable workload. For PVC expansion, verify capacity and mounted filesystem growth with the staging storage driver. |
 
 ## Safety and reliability tests
 
@@ -71,7 +73,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-05 | P1 | Done | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. 2026-12-17: Offline checks passed for both HPA directions and a reduced policy limit. All three checks passed with real Kubernetes objects and controlled CPU readings on kind. |
 | TEST-06 | P1 | Done | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. After two API conflicts the breaker blocked two attempts, including one after the conflict cleared. A second client observed the successful write after reset. |
 | TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The new e2e-reloader CI job awaits the planned push. |
-| TEST-08 | P1 | In progress | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. 2026-12-17: All 7 TestSafetyPVC cases passed offline, including revoking expansion after the proposal. Option 46 checks the API request on bound claims. Physical resizing needs a working storage driver. |
+| TEST-08 | P1 | Done | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. 2026-12-17: All 7 TestSafetyPVC cases passed offline, including revoking expansion after the proposal. Codex verified all 7 cases on bound claims in kind v1.35.0. Only the allowed request changed from 2Gi to 3Gi. All replays failed as expected. Physical capacity stayed at 2Gi. |
 | TEST-09 | P1 | In progress | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. Live receivers remain unverified. |
 | TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |
 | TEST-11 | P1 | In progress | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-16: Local restart, corrupt store and stale identity race tests passed. See GUIDE section 4.5 for recovery. Live version transitions and ledger continuity remain open. |
