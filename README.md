@@ -161,6 +161,7 @@ make verify     # build, vet, race tests, coverage gate, lint, govulncheck,
                 # writing check, helm lint, generated manifests in sync
 make e2e        # dashboard in headless Chrome, then a kind cluster: dry-run
                 # leaves pods alone, API needs a token, scopes hold, non-root
+make e2e-reloader  # all ten reload scenarios on disposable kind
 make e2e-raw    # raw deployment, secret preservation and teardown on disposable kind
 make mutation   # mutation testing of the gate, guardrails, approvals,
                 # redaction and rate limiting

@@ -15,8 +15,9 @@ make e2e-reloader
 ```
 
 See [case names and expected outcomes](../../tasks/ISSUES.md#reloader-e2e-tests).
-The default live runner stops at the first failure.
-To retry the three cases left after the second live run, use
+The default live runner stops at the first failure. The CI job
+`e2e-reloader` runs all ten scenarios before image publication.
+To reproduce the final three-case retry from 2026-12-17, use
 `make e2e-reloader CASE=remaining`. It runs REL-10, REL-05 and
 REL-06 in that order. A case failure leaves the command unsuccessful
 while allowing later cases to run. Setup failures still abort the run.
