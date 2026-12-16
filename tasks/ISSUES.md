@@ -6,8 +6,8 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 5 verifying |
-| Resolved findings | 124 total, 120 fixed and 4 closed by decision |
+| Open review findings | 4 verifying |
+| Resolved findings | 125 total, 121 fixed and 4 closed by decision |
 | Roadmap | 27 total, 5 done, 3 pending, 14 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
@@ -32,7 +32,6 @@ separate decision.
 
 | ID | Priority and state | Observation | Verification |
 | --- | --- | --- | --- |
-| ISS-124 | P0 VERIFYING | During a Deployment surge, the old pod satisfied availability while its replacement was unready. The next consumer restarted early. | 2026-12-16: TestReload_WaitsForOldReplicaToExit reproduced both patches before the change and passed after checking total and ready replicas. The kube race suite passed. Confirm on kind with REL-01 and REL-05. |
 | ISS-125 | P0 VERIFYING | A consumed proposal outside the current fix scope was refused with a generic stale-target message. | 2026-12-16: TestApprovals_RevokeScopeWhilePending verifies the denial reason, no HPA write, replay refusal and a new approval after restoration. Run TEST-02 on kind. |
 | ISS-126 | P1 VERIFYING | During metrics collection, a newly created HPA or a reduced policy ceiling could be missed. | 2026-12-16: TestScaleRechecksAfterMetrics reproduced competing writes in both directions and a stale ceiling. All passed after rechecking before the gate. Confirm on kind. HPA creation and a Deployment patch cannot be made atomic across resources. |
 | ISS-127 | P1 VERIFYING | Event history and audit details exposed synthetic credentials. | 2026-12-16: Mask known credential patterns on new events, restore, forwarding and audit writes. Package race tests passed. Verify live exports and review historical files separately. |
@@ -97,7 +96,7 @@ Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852
 | REL-02 | P0 | Done locally | Change only an unused key in a ConfigMap with explicit key references. | Pod UIDs and workload revisions stay unchanged beyond the debounce window. 2026-12-16 kind generation deltas `{'rel-02-api': 1}` |
 | REL-03 | P0 | Done locally | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. 2026-12-16 kind generation deltas `{'rel-03-api': 1, 'rel-03-unrelated': 0}` |
 | REL-04 | P0 | Done locally | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. 2026-12-16 kind generation deltas `{'rel-04-api': 1}` |
-| REL-05 | P0 | In progress | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. |
+| REL-05 | P0 | Done locally | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. 2026-12-17 kind. The second rollout stalled, the third stayed unchanged and all three consumers recovered once after correction. |
 | REL-06 | P0 | In progress | Replace the leader during a rollout. | Old leader stops dispatching. Verify the existing standby handles remaining work without duplicate or overlapping restarts. |
 | REL-07 | P1 | Done locally | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. 2026-12-16 kind generation deltas `{'rel-07-api': 1}` |
 | REL-08 | P1 | Done locally | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. 2026-12-16 kind verified both values and one revision for rel-08-api. |
@@ -152,6 +151,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-124 | P0 (FIXED 2026-12-17) | An old replica could let the next Deployment restart before the new one was ready. | The surge regression and REL-01 and REL-05 passed on kind and locally. The third workload stayed unchanged during the stall. | TEST-07 |
 | ISS-128 | P1 (FIXED 2026-12-16) | A shared Deployment received two patches for overlapping ConfigMap and Secret edits. | Change 41aa77f combined both hashes. REL-08 verified both values with one generation change on kind. | TEST-07 |
 | ISS-123 | P0 High (FIXED 2026-12-16) | The original crashloop policy prohibited restarts and could mask a dry-run regression. | A permitted preview and a policy refusal now require different audit decisions. A separate permitted repair must delete its fixture. [Local kind evidence](../docs/plans/PLAN-008-e2e-safety.md#evidence) | [PLAN-008](../scripts/e2e-safety.sh) |
 | ISS-122 | P1 Medium (FIXED 2026-12-16) | The source chart defaults to an older image. The release workflow now pins the published digest in the chart artifact. Helm returned before the node was ready, so verification now waits for both rollouts and all pods. | [Clean install](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714104052) verified the signature and both live roles against the digest. | [Verifier](../scripts/verify-release.sh), [artifact](STATUS.md#verified-release) |

@@ -2,11 +2,11 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
-[TEST-07](ISSUES.md#reloader-e2e-tests) 8/10 reloader cases passed across local kind runs through 2026-12-17. CI confirmation is pending. All seven safety scenarios passed. The disposable clusters were removed.
+[TEST-07](ISSUES.md#reloader-e2e-tests) 9/10 reloader cases passed across local kind runs through 2026-12-17. CI confirmation is pending. All seven safety scenarios passed. The disposable clusters were removed.
 
 [User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
 
-**ISS-124** is awaiting live verification. The local reloader regression passed with the race detector. REL-01 passed on kind. REL-05 remains open.
+**ISS-124** closed after REL-01 and REL-05 confirmed sequential rollout and recovery on kind.
 
 **TEST-02 and ISS-125** have a passing local approval regression. The Helm scenario now revokes scope after failover and checks the audit and Job list. Live confirmation is pending.
 
