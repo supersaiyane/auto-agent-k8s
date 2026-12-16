@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -548,4 +549,37 @@ func TestGuardrails_TrippedBreakerAlerts(t *testing.T) {
 	if out, _ := applyMutation(context.Background(), h.deps, m); out != gateBlocked {
 		t.Fatal("without Alertmanager the breaker still blocks")
 	}
+}
+
+// TEST-06: the breaker counts dispatch attempts even when the API refuses
+// them. Virtual time lets us check the exact recovery boundary.
+func TestGateFailureRecoveryWindow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newFindingHarness(t)
+		defer h.deps.Dedup.Stop()
+		openGuardrails(h.deps)
+		h.deps.Breaker = ratelimit.NewCircuitBreaker(3, time.Hour)
+		calls := 0
+		m := mutation{Namespace: "default", Workload: "deployment/api", Reason: "RolloutStuck", ActionType: "rollback", Apply: func() error {
+			calls++
+			if calls <= 2 {
+				return errors.New("test API refused rollback")
+			}
+			return nil
+		}}
+		check := func(want gateOutcome, count int) {
+			t.Helper()
+			out, msg := applyMutation(context.Background(), h.deps, m)
+			if out != want || calls != count || (want == gateBlocked && !strings.Contains(msg, "circuit breaker")) {
+				t.Fatalf("out=%v calls=%d msg=%s", out, calls, msg)
+			}
+		}
+		check(gateFailed, 1)
+		check(gateFailed, 2)
+		check(gateBlocked, 2)
+		time.Sleep(time.Hour - time.Nanosecond)
+		check(gateBlocked, 2)
+		time.Sleep(time.Nanosecond)
+		check(gateApplied, 3)
+	})
 }
