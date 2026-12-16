@@ -208,9 +208,35 @@ func inCooldown(annotations map[string]string, key string, cooldown time.Duratio
 func scaleDeployment(ctx context.Context, deps *Deps, d *appsv1.Deployment, from, to int32,
 	cooldownAnno, reason, actionType string) (gateOutcome, string) {
 
+	// TEST-05: the metrics query can outlive the original ownership and
+	// policy checks. Refuse a stale plan before spending a reservation.
+	pol := deps.Policy()
+	limits := scaleLimitsFor(pol, effectivePolicy(deps, d.Namespace, d.Spec.Template.Labels))
+	reasonBlocked := ""
+	switch {
+	case to > from && (to > limits.max || to-from > limits.step), to < from && to < limits.min:
+		reasonBlocked = "current replica limits exclude this change"
+	case inCooldown(d.Annotations, annoLastScaleUp, limits.cooldownUp),
+		to < from && inCooldown(d.Annotations, annoLastScaleDown, limits.cooldownDown):
+		reasonBlocked = "current scaling cooldown is active"
+	case pol.HPACoexistence && !limits.overrideHPA:
+		hasHPA, err := deploymentHasHPA(ctx, deps, d.Namespace, d.Name)
+		if err != nil {
+			countAPIError(err, "horizontalpodautoscalers", d.Namespace)
+			reasonBlocked = "could not recheck HPA ownership"
+		} else if hasHPA {
+			reasonBlocked = "HPA now controls this Deployment"
+		}
+	}
+	if reasonBlocked != "" {
+		auditAction(deps, actionType, d.Namespace, d.Name, "", reason, "blocked", reasonBlocked)
+		return gateBlocked, reasonBlocked
+	}
+	// Reject a competing Deployment update between observation and patch.
 	patch := mergePatch(map[string]any{
-		"spec":     map[string]any{"replicas": to},
-		"metadata": map[string]any{"annotations": map[string]any{cooldownAnno: time.Now().UTC().Format(time.RFC3339)}},
+		"spec": map[string]any{"replicas": to},
+		"metadata": map[string]any{"resourceVersion": d.ResourceVersion,
+			"annotations": map[string]any{cooldownAnno: time.Now().UTC().Format(time.RFC3339)}},
 	})
 	return applyMutation(ctx, deps, mutation{
 		Namespace: d.Namespace, Workload: d.Name, Labels: d.Spec.Template.Labels,
