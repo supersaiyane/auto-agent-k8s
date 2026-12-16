@@ -8,6 +8,17 @@ It transfers the Lease after a suspended Job is created. Check for one Job,
 one reservation, one successful audit and a refused replay. The next two cases simulate a read timeout and a lost response. Expect one Job per case after recovery. A failed response can still mean that the Job exists. The final check forces two ConfigMap conflicts and verifies that a write succeeds only after the circuit breaker resets. The runner
 removes its cluster on exit. Use `make test-safety` for offline checks.
 
+## Failed rollout
+
+Run `./run.sh 45` or `make e2e-rollback`. The temporary kind cluster must
+be able to pull `busybox:1.36`. The test starts a healthy Deployment and
+changes its image to a missing local image with pulls disabled. A read-only
+identity should fail to roll it back. The test receiver runs locally.
+
+Expect one escalation and one blocked retry. The authorized client then
+restores revision 1. Check for `restored Deployment stable/1/1/1` and
+cluster cleanup in the log.
+
 ## Reloader checks
 
 From the source checkout, run `./run.sh 41` for offline evidence checks,

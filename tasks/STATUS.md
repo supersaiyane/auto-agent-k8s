@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+**TEST-04** on 2026-12-17 passed offline. Option 45 checks Deployment readiness after rollback.
+
 **TEST-01** passed on kind on 2026-12-17. ISS-131 fixed. The successor read the claim while the result was pending and refused replay. The old term blocked further dispatch. One suspended Job, one reservation and one success audit remained.
 
 **TEST-03** passed on kind on 2026-12-17. An interrupted target read left zero reservations until a new approval succeeded. A lost creation response retained the reservation. The fresh request checked the live target and hit the hourly cap. Each case ended with one Job.

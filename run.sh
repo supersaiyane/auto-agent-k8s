@@ -95,6 +95,7 @@ menu() {
     row 42 kind 'Test workload reloads in disposable kind.' make e2e-reloader
     row 43 kind 'Check autoscaler ownership and audit redaction.' make e2e-safety CASE=review
     row 44 kind 'Test leader handoff, API loss and breaker reset.' make e2e-recovery
+    row 45 kind 'Check failed rollout escalation and recovery.' make e2e-rollback
 }
 
 show_menu() {

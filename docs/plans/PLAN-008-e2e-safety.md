@@ -123,3 +123,13 @@ Two creates fail because the object exists. The breaker blocks the third
 attempt. Removing the object must leave the fourth attempt blocked. After
 the five second window a second client verifies the successful write.
 The virtual clock test covers the exact reset boundary.
+
+## TEST-04
+
+Option 45 waits for ProgressDeadlineExceeded before testing the scheduled
+rollback path. A namespace reader must receive an update denial. A local
+HTTP receiver counts escalation requests. With a one second deduplication
+window and a breaker threshold of two, the next scan must report the
+breaker and send no new page. A fresh authorized client must restore the
+previous template and kubectl must confirm one ready, updated and available
+replica. The runner shares the cluster ownership checks used by option 44.

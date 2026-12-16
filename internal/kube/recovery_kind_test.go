@@ -19,6 +19,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
 	typed "k8s.io/client-go/kubernetes/typed/batch/v1"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 
 	"github.com/supersaiyane/auto-agent-k8s/internal/crd"
@@ -84,7 +85,7 @@ func TestSafetyRecovery(t *testing.T) {
 	recoveryCases(t, c, c, true)
 }
 
-func TestKindRecovery(t *testing.T) {
+func recoveryConfig(t *testing.T) (*rest.Config, kubernetes.Interface) {
 	path, cluster, uid := os.Getenv("KUBECONFIG"), os.Getenv("RECOVERY_CLUSTER"), os.Getenv("RECOVERY_UID")
 	raw, err := clientcmd.LoadFromFile(path)
 	if err != nil || cluster == "" || uid == "" || raw.CurrentContext != "kind-"+cluster {
@@ -95,18 +96,22 @@ func TestKindRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Timeout = 10 * time.Second
-	client := func() kubernetes.Interface {
-		c, err := kubernetes.NewForConfig(cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ns, err := c.CoreV1().Namespaces().Get(t.Context(), "recovery-fixture", meta.GetOptions{})
-		if err != nil || string(ns.UID) != uid {
-			t.Fatal("wrong fixture namespace")
-		}
-		return c
+	return cfg, recoveryAdmin(t, cfg, uid)
+}
+func recoveryAdmin(t *testing.T, cfg *rest.Config, uid string) kubernetes.Interface {
+	c, err := kubernetes.NewForConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
 	}
-	recoveryCases(t, client(), client(), false)
+	ns, err := c.CoreV1().Namespaces().Get(t.Context(), "recovery-fixture", meta.GetOptions{})
+	if err != nil || string(ns.UID) != uid {
+		t.Fatal("wrong fixture namespace")
+	}
+	return c
+}
+func TestKindRecovery(t *testing.T) {
+	cfg, first := recoveryConfig(t)
+	recoveryCases(t, first, recoveryAdmin(t, cfg, os.Getenv("RECOVERY_UID")), false)
 }
 
 func recoveryCases(t *testing.T, a, b kubernetes.Interface, offline bool) {
