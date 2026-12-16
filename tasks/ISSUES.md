@@ -8,7 +8,7 @@
 | --- | --- |
 | Open review findings | 2 verifying |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
-| Roadmap | 27 total, 5 done, 14 pending, 3 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 5 done, 13 pending, 4 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -51,7 +51,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 
 | ID | Priority | State | Test next | Pass condition |
 | --- | --- | --- | --- | --- |
-| TEST-01 | P0 | Pending | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. |
+| TEST-01 | P0 | In progress | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-16: TestApprovalLossDuringDispatch passed with fake clients. Live lease loss remains open. |
 | TEST-02 | P0 | In progress | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. |
 | TEST-03 | P0 | Pending | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. |
 | TEST-04 | P1 | Pending | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. |
