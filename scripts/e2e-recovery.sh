@@ -4,10 +4,11 @@ CLUSTER=${CLUSTER:-auto-agent-recovery}
 log() { echo "recovery: $*"; }
 fail() { log "$*" >&2; exit 1; }
 . "$(dirname "$0")/e2e-cluster.sh"
+timeout=3m
 case "${1:-recovery}" in
     recovery) test_name=TestKindRecovery ;;
     rollback) test_name=TestKindRollback ;;
-    pvc) test_name=TestKindPVC ;;
+    pvc) test_name=TestKindPVC; timeout=9m ;;
     *) fail "unknown recovery case" ;;
 esac
 create_test_cluster
@@ -42,7 +43,7 @@ YAML
     k rollout status deployment/api --timeout=100s
     k patch deployment api --type=strategic -p '{"spec":{"progressDeadlineSeconds":12,"template":{"metadata":{"labels":{"build":"broken"}},"spec":{"containers":[{"name":"api","image":"invalid.local/fixture:missing","imagePullPolicy":"Never"}]}}}}'
 fi
-RECOVERY_CLUSTER="$CLUSTER" RECOVERY_UID="$uid" "$test_dir/recovery" -test.run "^$test_name$" -test.v -test.timeout=3m
+RECOVERY_CLUSTER="$CLUSTER" RECOVERY_UID="$uid" "$test_dir/recovery" -test.run "^$test_name$" -test.v -test.timeout="$timeout"
 if [ "$test_name" = TestKindRollback ]; then
     k rollout status deployment/api --timeout=90s
     state=$(k get deployment api -o jsonpath='{.spec.template.metadata.labels.build}/{.status.readyReplicas}/{.status.updatedReplicas}/{.status.availableReplicas}')

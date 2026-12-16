@@ -14,6 +14,8 @@ Historical findings retain their original evidence. Future work is counted separ
 
 ## Open work
 
+**2026-12-17 first option 46 run.** 5 cases passed. Shrink and rejection timed out before the PVCs bound. The cluster was removed. The runner now binds by volume name and polls once per second for up to 60 seconds. Log `/tmp/auto-agent-pvc.log` SHA-256 `bcdeb406ef5c9a7a358f841d315fbb66abf8065679028182bb77358f58804a4b`.
+
 **2026-12-17 option 45.** TEST-04 passed. The runner removed the disposable cluster. Log `/tmp/auto-agent-rollback.log` SHA-256 `5b16a70faf6265c87079529c844bcdd99f5affa77b06e443e8b1c4b92615b2e6`.
 
 **2026-12-17 option 44.** Disposable recovery cluster removed. Log `/tmp/auto-agent-recovery.log` SHA-256 `f29bb9bed84ac5857b547e176c1c284c97de3ba61cd5f2dafc337411be23c622`.

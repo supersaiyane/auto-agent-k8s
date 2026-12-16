@@ -54,9 +54,10 @@ func pvcCases(t *testing.T, c, witness kubernetes.Interface, offline bool) {
 			}
 			size := core.ResourceList{core.ResourceStorage: resource.MustParse("2Gi")}
 			modes := []core.PersistentVolumeAccessMode{core.ReadWriteOnce}
+			// Bind from the claim by volume name. Leave the claim UID to the controller.
 			pv := &core.PersistentVolume{ObjectMeta: meta.ObjectMeta{Name: ns}, Spec: core.PersistentVolumeSpec{
 				StorageClassName: class, AccessModes: modes, Capacity: size, PersistentVolumeReclaimPolicy: core.PersistentVolumeReclaimRetain,
-				ClaimRef:               &core.ObjectReference{Namespace: ns, Name: "data"},
+
 				PersistentVolumeSource: core.PersistentVolumeSource{CSI: &core.CSIPersistentVolumeSource{Driver: driver, VolumeHandle: ns}},
 			}}
 			_, err = c.CoreV1().PersistentVolumes().Create(ctx, pv, meta.CreateOptions{})
@@ -74,13 +75,13 @@ func pvcCases(t *testing.T, c, witness kubernetes.Interface, offline bool) {
 			mustCreate(t, err)
 			_, err = claims.Create(ctx, pvc, meta.CreateOptions{})
 			mustCreate(t, err)
-			err = wait.PollUntilContextTimeout(ctx, 250*time.Millisecond, 15*time.Second, true, func(ctx context.Context) (bool, error) {
+			err = wait.PollUntilContextTimeout(ctx, time.Second, 60*time.Second, true, func(ctx context.Context) (bool, error) {
 				var e error
 				pvc, e = claims.Get(ctx, "data", meta.GetOptions{})
 				return e == nil && pvc.Status.Phase == core.ClaimBound && pvc.Status.Capacity.Storage().Cmp(resource.MustParse("2Gi")) == 0, e
 			})
 			if err != nil {
-				t.Fatalf("binding: %v", err)
+				t.Fatalf("waiting for %s/data to bind to %s with 2Gi: %v", ns, ns, err)
 			}
 			d := newFindingHarness(t).deps
 			t.Cleanup(d.Dedup.Stop)
