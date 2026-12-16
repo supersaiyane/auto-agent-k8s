@@ -29,8 +29,10 @@ import (
 // Pause after the API commits the Job but before the caller sees the response.
 type recoveryClient struct {
 	kubernetes.Interface
-	after  func() error
-	writes int
+	after    func() error
+	writes   int
+	failRead bool
+	reads    int
 }
 type recoveryBatch struct {
 	typed.BatchV1Interface
@@ -44,6 +46,23 @@ type recoveryJobs struct {
 func (c *recoveryClient) BatchV1() typed.BatchV1Interface {
 	return recoveryBatch{c.Interface.BatchV1(), c}
 }
+
+type recoveryCronJobs struct {
+	typed.CronJobInterface
+	c *recoveryClient
+}
+
+func (b recoveryBatch) CronJobs(ns string) typed.CronJobInterface {
+	return recoveryCronJobs{b.BatchV1Interface.CronJobs(ns), b.c}
+}
+func (r recoveryCronJobs) Get(ctx context.Context, name string, opts meta.GetOptions) (*batch.CronJob, error) {
+	r.c.reads++
+	if r.c.failRead {
+		return nil, context.DeadlineExceeded
+	}
+	return r.CronJobInterface.Get(ctx, name, opts)
+}
+
 func (b recoveryBatch) Jobs(ns string) typed.JobInterface {
 	return recoveryJobs{b.BatchV1Interface.Jobs(ns), b.c}
 }
@@ -89,9 +108,11 @@ func TestKindRecovery(t *testing.T) {
 }
 
 func recoveryCases(t *testing.T, a, b kubernetes.Interface, offline bool) {
-	t.Run("handoff", func(t *testing.T) {
-		runRecovery(t, a, b, offline, "handoff")
-	})
+	for _, phase := range []string{"handoff", "before-dispatch", "lost-response"} {
+		if !t.Run(phase, func(t *testing.T) { runRecovery(t, a, b, offline, phase) }) {
+			return
+		}
+	}
 }
 
 func recoveryTerm(t *testing.T, ctx context.Context, c kubernetes.Interface, ns, id string) context.Context {
@@ -181,6 +202,44 @@ func runRecovery(t *testing.T, a, b kubernetes.Interface, offline bool, phase st
 		if _, err := ApproveFix(term, next, proposal.id, approver); !errors.Is(err, ErrApprovalDecided) {
 			t.Fatalf("replay: %v", err)
 		}
+	}
+	if phase != "handoff" {
+		first.failRead = phase == "before-dispatch"
+		first.after = func() error { return context.DeadlineExceeded }
+		_, err = ApproveFix(ctx, old, proposal.id, approver)
+		v := onlyApproval(t, next)
+		if first.failRead {
+			if !errors.Is(err, ErrApprovalStale) || v.Result != "blocked" || first.reads == 0 {
+				t.Fatalf("unavailable target: %+v %v", v, err)
+			}
+			check(0)
+		} else {
+			if err != nil || v.Result != "failed" {
+				t.Fatalf("lost response: %+v %v", v, err)
+			}
+			check(1)
+		}
+		replay(ctx)
+		// A fresh proposal must re-read the target and respect the shared budget.
+		live, err := b.BatchV1().CronJobs(ns).Get(ctx, cj.Name, meta.GetOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fresh, _, err := next.Approvals.propose(next, *proposeRunNow(next, live, testNow.Add(time.Minute)), "retry", testNow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reads := second.reads
+		msg, err := ApproveFix(ctx, next, fresh.id, approver)
+		if err != nil || second.reads <= reads {
+			t.Fatalf("retry without target validation: %s %v", msg, err)
+		}
+		if !first.failRead && !strings.Contains(msg, "actions per hour, 1 used") {
+			t.Fatalf("retry missed reservation: %s", msg)
+		}
+		check(1)
+		t.Logf("%s: initial result %s, replay refused, fresh request revalidated, one Job and one reservation", phase, v.Result)
+		return
 	}
 	life, stop := context.WithCancel(ctx)
 	defer stop()

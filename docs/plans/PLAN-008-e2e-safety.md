@@ -107,3 +107,11 @@ held back. The successor reads the saved approval before the result arrives
 and refuses replay. The first client finishes recording the result and
 cannot dispatch another change. This exercises graceful cancellation.
 Abrupt process termination is outside this scenario.
+
+## TEST-03
+
+Option 44 injects client errors while keeping a second client available for
+verification. A failed read must leave zero Jobs and reservations until a
+fresh approval succeeds. A timeout after creation must leave one Job and
+one reservation. A new proposal rechecks the target and hits the hourly
+limit. Both original approval IDs must refuse replay.
