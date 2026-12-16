@@ -265,6 +265,11 @@ pressure conditions and any operator maintenance before restoring scheduling.
 An agent with node remediation disabled cannot uncordon a node. A missing
 marker does not mean a manually cordoned node is safe to uncordon.
 
+Before changing versions, pause repairs and record pending approval IDs,
+target UIDs and policy counters. Keep a private backup of the approval
+store, policy ledger, scope and Secrets. Record the chart revision and
+image digest. Keep tokens and raw backups out of test reports.
+
 For an upgrade, preserve your existing settings and secrets in the private
 values file. Set the verified digest and start in dry-run.
 
@@ -278,6 +283,19 @@ kubectl -n auto-agent get deployment/auto-agent-controller daemonset/auto-agent 
 Confirm both images match the chosen digest. Check the effective mode and
 scope again. If either differs from the plan, keep repairs paused and
 inspect the ConfigMap, saved scope and release values.
+
+If the new version cannot read the queue or ledger, keep repairs paused.
+Preserve the failed state for diagnosis. Deploy the last compatible chart
+and verified digest with dry-run enforced and node remediation disabled.
+A Helm rollback can restore old repair settings. Inspect them first.
+If the store needs recovery, stop its writers and reconcile the backup
+against actions recorded since the snapshot. Never clear the ledger to
+bypass a read error. If the action history is uncertain, wait for the full
+policy window to expire before considering repairs.
+
+Check authentication, scope and counters again. Discard stale approvals
+and request fresh proposals for replaced targets. Keep repairs paused if
+you cannot account for a pending action.
 
 To remove the release, use `helm uninstall auto-agent -n auto-agent`.
 Uninstall can leave the leader Lease and cordoned nodes behind.

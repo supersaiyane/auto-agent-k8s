@@ -8,7 +8,7 @@
 | --- | --- |
 | Open review findings | 4 verifying |
 | Resolved findings | 123 total, 119 fixed and 4 closed by decision |
-| Roadmap | 27 total, 5 done, 6 pending, 11 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 5 done, 5 pending, 12 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -63,7 +63,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-08 | P1 | In progress | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. Live storage validation remains open. |
 | TEST-09 | P1 | In progress | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. Live receivers remain unverified. |
 | TEST-10 | P1 | In progress | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. Live logs and exported evidence still need review. Raw forensic bundles remain sensitive. |
-| TEST-11 | P1 | Pending | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. |
+| TEST-11 | P1 | In progress | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-16: Local restart, corrupt store and stale identity race tests passed. See GUIDE section 4.5 for recovery. Live version transitions and ledger continuity remain open. |
 | TEST-12 | P2 | Pending | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. |
 | TEST-13 | P2 | Pending | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. |
 | TEST-14 | P2 | Decision needed | Review cost and runtime for nightly failure tests and weekly load checks. | Record cadence, owner, evidence retention and alerts or retain manual execution. |
