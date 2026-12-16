@@ -1,16 +1,120 @@
-# Findings and fixes
+# Project tracker
 
-[Open work](#open-work) · [Fixed](#fixed) · [Closed by decision](#closed-by-decision) · [Validation](STATUS.md#validation)
+[Resume here](#open-work) · [Staging](#staging-and-rollout) · [Tests](#safety-and-reliability-tests) · [Reloader](#reloader-e2e-tests) · [User documentation](#user-documentation) · [Development](#development-roadmap) · [Fixed](#fixed) · [Closed by decision](#closed-by-decision)
 
-Reviewed 2026-12-16. PLAN-008 follows the v1.1.0 release.
-Measured from 123 entries below, 0 outstanding, 119 recorded fixed and 4 closed by decision.
-Historical fixes retain their original evidence and dates. The review did not retest each historical fix.
+**Paused on 2026-12-16.** Priorities and sequence are proposed. No developer,
+test run, rollout date or release has been assigned to this backlog.
+
+| Register | Measured from the rows below |
+| --- | --- |
+| Open review findings | 0 |
+| Resolved findings | 123 total, 119 fixed and 4 closed by decision |
+| Future work | 27 total, 22 pending, 2 awaiting decisions and 3 deferred proposals |
+
+Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
 
-All tracked findings have a resolution. See [validation](STATUS.md#validation) for evidence and limits.
+**Resume with STG-01.** The first engineering task is TEST-01. Keep workload
+fixes and node remediation off for the pilot. Production rollout requires a
+separate decision.
+
+| Completed milestone | Evidence and limits |
+| --- | --- |
+| [v1.1.0](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.1.0) | [Release CI](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49717997631) published the signed image, pinned chart, checksums and SBOM. |
+| [PLAN-008 first scenarios](../docs/plans/PLAN-008-e2e-safety.md#evidence) | Local kind and [CI](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49724783989/job/153178072250) passed preview, refusal, scope, repair, RBAC and ledger faults. This work followed v1.1.0 at [031f442](https://github.com/supersaiyane/auto-agent-k8s/commit/031f442c556bd3b0b05509b5af407a6f82b1c328). |
+| [Load and recovery](STATUS.md#scale-validation) | Synthetic status traffic passed. Representative application density, integrations and in-flight repair recovery still need evidence. |
+
+## Staging and rollout
+
+Follow the [staging checklist](../docs/releases/v1.1.0.md) and [upgrade guide](../docs/GUIDE.md#45-upgrade-and-uninstall).
+Stop on unexpected writes, missing findings, digest mismatch, unauthorized
+access or persistent rollout failure. Preserve evidence and restore the reviewed dry-run configuration.
+
+| ID | Priority | State | Next action | Completion evidence |
+| --- | --- | --- | --- | --- |
+| STG-01 | P0 | Pending | Select an isolated Linux AMD64 staging environment, representative workloads and test destinations. Verify the signature, digest and platform. | Record context, scope, approved operator, release revision and rollback procedure without secrets. |
+| STG-02 | P0 | Pending | After STG-01 install the pinned chart in dry-run with empty fix scope. Trigger a recoverable failure. | Both roles ready on the signed digest, API authentication enforced, correct preview, unchanged workload UID and spec, no unexpected writes. |
+| STG-03 | P0 | Pending | Observe leader failover, forbidden reads, API throttling, resource use and test alerts. | Save redacted logs and measurements. Compare findings against operator expectations and record discrepancies. |
+| STG-04 | P1 | Decision needed | Review the pilot and P0 test results before permitting a repair. | Record go or hold, scope and rollback criteria. If approved, demonstrate a supervised repair and recovery on a disposable workload. |
+
+## Safety and reliability tests
+
+Continue [PLAN-008](../docs/plans/PLAN-008-e2e-safety.md#follow-up-coverage).
+Run locally on disposable kind first. Record the result, then push and link CI evidence.
+
+| ID | Priority | State | Test next | Pass condition |
+| --- | --- | --- | --- | --- |
+| TEST-01 | P0 | Pending | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. |
+| TEST-02 | P0 | Pending | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. |
+| TEST-03 | P0 | Pending | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. |
+| TEST-04 | P1 | Pending | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. |
+| TEST-05 | P1 | Pending | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. |
+| TEST-06 | P1 | Pending | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. |
+| TEST-07 | P0 | Pending | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. |
+| TEST-08 | P1 | Pending | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. |
+| TEST-09 | P1 | Pending | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. |
+| TEST-10 | P1 | Pending | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. |
+| TEST-11 | P1 | Pending | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. |
+| TEST-12 | P2 | Pending | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. |
+| TEST-13 | P2 | Pending | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. |
+| TEST-14 | P2 | Decision needed | Review cost and runtime for nightly failure tests and weekly load checks. | Record cadence, owner, evidence retention and alerts or retain manual execution. |
+
+### Reloader E2E tests
+
+Added 2026-12-16. REL-01 through REL-10 are subtasks counted once under
+TEST-07. The existing [Helm test](../scripts/e2e-kind.sh) covers rapid
+ConfigMap edits against one Deployment in dry-run and fix modes.
+
+Add a dedicated `make e2e-reloader` target and a numbered [run.sh](../run.sh)
+option that calls it. Use an isolated kind cluster, synthetic secrets and
+bounded waits. Verify cleanup on success and failure. Record rollout order,
+revision counts and redacted evidence for each case before closing TEST-07.
+
+| Scenario | Priority | State | Setup | Pass condition |
+| --- | --- | --- | --- | --- |
+| REL-01 | P0 | Pending | Change a key shared by three Deployments. | Each rolls once. Each rollout finishes healthy before the next begins. |
+| REL-02 | P0 | Pending | Change only an unused key in a ConfigMap with explicit key references. | Pod UIDs and workload revisions stay unchanged beyond the debounce window. |
+| REL-03 | P0 | Pending | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. |
+| REL-04 | P0 | Pending | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. |
+| REL-05 | P0 | Pending | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. |
+| REL-06 | P0 | Pending | Replace the leader during a rollout. | Old leader stops dispatching. Verify the new leader handles remaining work without duplicate or overlapping restarts. |
+| REL-07 | P1 | Pending | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. |
+| REL-08 | P1 | Pending | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. |
+| REL-09 | P1 | Pending | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. |
+| REL-10 | P0 | Pending | Rotate synthetic Secret markers and exercise success and failure paths. | Confirm reload records exist. Neither old nor new values appear in dashboard, API responses, logs or captured alerts. |
+
+## User documentation
+
+Requested 2026-12-16. Expand the [existing wiki](../docs/wiki/README.md) and
+[operator guide](../docs/GUIDE.md) so a first-time user can go from an empty
+test cluster to a verified finding. Keep one authoritative page per topic.
+Link each walkthrough from the wiki index and identify the release it covers.
+
+| ID | Priority | State | Deliverable | Completion criteria |
+| --- | --- | --- | --- | --- |
+| DOC-01 | P1 | Pending | Start here | Explain what Auto-Agent watches, when it helps, when to leave repairs off and what still needs an operator. Define Kubernetes terms as they appear. Link paths for trying, installing and operating it. |
+| DOC-02 | P1 | Pending | Choose and install | Compare a local kind trial, Helm, raw manifests and the deployment script. For each applicable path show prerequisites, context checks, permissions, commands, expected output, dry-run verification, upgrade, rollback and cleanup. Explain which resources remain. |
+| DOC-03 | P1 | Pending | Searchable feature index and individual instructions | Map every [feature and detector](../docs/wiki/23-feature-status.md) to a page or section. For each, describe the problem, when to use or avoid it, defaults, dependencies, permissions, affected resources and limitations. Distinguish released, source-only and planned features. |
+| DOC-04 | P1 | Pending | Enable features on an existing cluster | For every configurable feature and integration, show the exact supported Helm values, manifest, policy or dashboard steps. Include example inputs, secret references, how to apply changes, verify results and disable or undo them. Label automatic checks and guided-only actions. |
+| DOC-05 | P1 | Pending | Practice with a disposable workload | Walk through a failing pod, dashboard finding, proposed action and audit evidence. Show how to prove dry-run left the workload unchanged. Cover a denied action, troubleshooting, cleanup and a separate opt-in supervised repair example. Explain which run.sh options need Docker or affect the current cluster. |
+| DOC-06 | P1 | Pending | Validate and maintain the wiki | Test installation and cleanup instructions on fresh disposable clusters. Have a first-time reader complete the dry-run walkthrough unaided. Record versions and results, fix broken links and missing feature entries, and add a documentation check to the release checklist. |
+
+## Development roadmap
+
+Development is deferred. Each plan documents decisions to make before coding.
+
+| ID | Priority | State | First decision | Completion criteria |
+| --- | --- | --- | --- | --- |
+| PLAN-005 | P1 | Deferred | [Incident grouping](../docs/plans/PLAN-005-incident-grouping.md). Define evidence, grouping window and split rules. | Coordinate related notifications without hiding unrelated failures or authorizing extra writes. |
+| PLAN-006 | P1 | Deferred | [OIDC sign-in](../docs/plans/PLAN-006-dashboard-oidc.md). Select issuer, claims, roles and token migration. | Verify per-person audit records, least privilege, session expiration and provider outages. |
+| PLAN-007 | P2 | Deferred | [Quota increases](../docs/plans/PLAN-007-quota-ceilings.md). Name a capacity owner, approvers and spending ceilings. | Enforce current limits, approvals and replay protection. Keep ISS-077 closed by decision and quota changes manual until an owner adopts a ceiling policy. |
 
 ## Updating this tracker
+
+Update the existing backlog row when work resumes. Record the owner, date
+and passing evidence before marking it done. Recount each register separately.
+If testing uncovers a defect, link its ISS entry from the scenario.
 
 Use a stable ISS identifier per finding. Record the observation, affected path,
 priority and acceptance test here. Change OPEN to IN PROGRESS or BLOCKED

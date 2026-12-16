@@ -79,12 +79,15 @@
 | 2026-12-16 | ISS-122 | Fixed | Wait for each role before comparing the signed digest. The downloaded release chart passed a fresh install. | [Verified release](../tasks/STATUS.md#verified-release) |
 | 2026-12-16 | v1.1.0 | Staging in dry-run | Release packaging, staging checks and implementation status. Future development deferred. | [Release instructions](releases/v1.1.0.md), [plans](plans/README.md) |
 | 2026-12-16 | ISS-123 | Fixed | Local kind confirmed each safety decision and pod state. The runner removed the disposable cluster. | [PLAN-008 evidence](plans/PLAN-008-e2e-safety.md#evidence) |
+| 2026-12-16 | Project pause | Deferred | Consolidated staging, safety tests and development proposals in the existing tracker. | [Resume here](../tasks/ISSUES.md#open-work) |
+
+[TEST-07](../tasks/ISSUES.md#reloader-e2e-tests) now includes ten pending reloader scenarios, a dedicated Make target and a menu option.
+
+On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documentation) to the backlog. Start with the existing wiki and map features to instructions before filling gaps.
 
 ## Next action
 
-Review the [remaining safety scenarios](plans/PLAN-008-e2e-safety.md#follow-up-coverage).
-For v1.1.0, start a supervised
-dry-run pilot using the [verified release](../tasks/STATUS.md#verified-release)
-and the [upgrade checklist](GUIDE.md#45-upgrade-and-uninstall). Check event
-quality, resource usage and proposed actions against representative workloads.
-Keep node remediation off during the pilot. See [planned features](../README.md#upcoming-features).
+Wait for the owner to resume. Start with [STG-01](../tasks/ISSUES.md#staging-and-rollout)
+for the supervised dry-run pilot. The first engineering scenario is
+[TEST-01](../tasks/ISSUES.md#safety-and-reliability-tests). The
+[development roadmap](../tasks/ISSUES.md#development-roadmap) remains deferred.
