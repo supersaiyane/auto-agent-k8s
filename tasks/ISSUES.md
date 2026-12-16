@@ -8,11 +8,13 @@
 | --- | --- |
 | Open review findings | 0 |
 | Resolved findings | 131 total, 127 fixed and 4 closed by decision |
-| Roadmap | 27 total, 8 done, 3 pending, 11 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 9 done, 3 pending, 10 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
+
+**2026-12-17 option 44.** Disposable recovery cluster removed. Log `/tmp/auto-agent-recovery.log` SHA-256 `f29bb9bed84ac5857b547e176c1c284c97de3ba61cd5f2dafc337411be23c622`.
 
 **2026-12-17 option 43.** ISS-126 and ISS-127 passed. Disposable kind cluster removed. Log `/tmp/auto-agent-review.log` SHA-256 `06081f9a8e618d65badc4e9361c7eee935801a8bfd683426b15d11e265d8f4b4`.
 
@@ -58,7 +60,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 
 | ID | Priority | State | Test next | Pass condition |
 | --- | --- | --- | --- | --- |
-| TEST-01 | P0 | In progress | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-16: TestApprovalLossDuringDispatch passed with fake clients. 2026-12-17: ISS-131 fixed. TestSafetyRecovery passed with fake Lease clients, one Job, one reservation and one successful audit. Run option 44 on kind before closure. |
+| TEST-01 | P0 | Done | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. ISS-131 fixed. The successor read the claim while the result was pending and refused replay. The old term blocked further dispatch. One suspended Job, one reservation and one success audit remained. |
 | TEST-02 | P0 | Done | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. 2026-12-17: Passed on kind. Revocation was audited, replay created no revoked Job and a new approval created one Job after restoration. The later original approval check failed separately under ISS-130. |
 | TEST-03 | P0 | In progress | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. 2026-12-16: TestApprovalAPILoss and TestBudgetPreviewFailureAndExpiry passed separately. Verify combined failures on kind. 2026-12-17: Both TEST-03 phases passed offline under the race detector. Run option 44 to verify revalidation and the shared budget on kind. |
 | TEST-04 | P1 | In progress | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. Verify live recovery and escalation beyond the dedup window. |
