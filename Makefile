@@ -82,7 +82,10 @@ test-safety:
 	sh scripts/test-e2e-safety.sh
 	go test -race -count=1 -tags kindsafety -run '^TestSafety' ./internal/kube
 
-.PHONY: e2e-recovery e2e-rollback
+.PHONY: e2e-recovery e2e-rollback e2e-pvc
+e2e-pvc: test-safety
+	sh scripts/e2e-recovery.sh pvc
+
 e2e-rollback: test-safety
 	sh scripts/e2e-recovery.sh rollback
 

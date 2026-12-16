@@ -19,6 +19,21 @@ Expect one escalation and one blocked retry. The authorized client then
 restores revision 1. Check for `restored Deployment stable/1/1/1` and
 cluster cleanup in the log.
 
+## Storage expansion approvals
+
+Use `./run.sh 46` or `make e2e-pvc` to test an expansion request in a
+disposable kind cluster. The runner creates unmounted claims and volumes.
+It reloads each approval from a ConfigMap and checks that replay fails.
+
+Only the approved example should change the request from 2Gi to 3Gi.
+The request stays at 2Gi if the storage class is missing, disallows
+expansion or loses expansion support after the proposal. A changed claim,
+a smaller size and a rejected proposal must also leave the request alone.
+
+The test volumes have no backing disks. Capacity stays at 2Gi. To verify
+actual growth in staging, use an expandable storage driver and check both
+the claim capacity and the free space inside a mounted test volume.
+
 ## Reloader checks
 
 From the source checkout, run `./run.sh 41` for offline evidence checks,

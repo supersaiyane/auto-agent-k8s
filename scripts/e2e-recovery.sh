@@ -7,6 +7,7 @@ fail() { log "$*" >&2; exit 1; }
 case "${1:-recovery}" in
     recovery) test_name=TestKindRecovery ;;
     rollback) test_name=TestKindRollback ;;
+    pvc) test_name=TestKindPVC ;;
     *) fail "unknown recovery case" ;;
 esac
 create_test_cluster

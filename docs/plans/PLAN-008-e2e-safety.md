@@ -133,3 +133,13 @@ window and a breaker threshold of two, the next scan must report the
 breaker and send no new page. A fresh authorized client must restore the
 previous template and kubectl must confirm one ready, updated and available
 replica. The runner shares the cluster ownership checks used by option 44.
+
+## TEST-08
+
+Option 46 binds each claim to a separate test volume before proposing an
+expansion. A second client checks the original claim UID and requested size
+after the decision and replay. The unsupported class, missing class,
+revoked permission to expand, stale version, shrink and rejection cases
+must preserve the initial request. The approved case must increase it.
+These fixtures test Kubernetes API behavior. Physical resizing requires
+a separate staging check with a storage driver.

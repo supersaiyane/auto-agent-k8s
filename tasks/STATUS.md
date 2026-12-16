@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+**TEST-08** passed 7 offline PVC cases under the race detector on 2026-12-17. Option 46 checks bound claims and approval replay on kind. The fixture has no backing disk.
+
 **TEST-04** passed on kind on 2026-12-17. The denied rollback sent one escalation to the local receiver. The breaker blocked the next attempt after the deduplication window expired. The authorized client restored revision 1. Kubernetes confirmed one ready, updated and available replica before cleanup.
 
 **TEST-01** passed on kind on 2026-12-17. ISS-131 fixed. The successor read the claim while the result was pending and refused replay. The old term blocked further dispatch. One suspended Job, one reservation and one success audit remained.
