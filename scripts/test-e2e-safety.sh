@@ -37,7 +37,10 @@ CHECK
 chmod +x "$6"
 STUB
 for cmd in helm docker; do
-  printf '%s\n' '#!/bin/sh' 'echo "$*" >> "$TRACE"' > "$tmp/$cmd"
+  cat > "$tmp/$cmd" <<'STUB'
+#!/bin/sh
+echo "$*" >> "$TRACE"
+STUB
 done
 chmod +x "$tmp"/*
 run_case() {
