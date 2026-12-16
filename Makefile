@@ -1,4 +1,4 @@
-IMAGE ?= ghcr.io/supersaiyane/auto-agent-k8s:1.0.0
+IMAGE ?= ghcr.io/supersaiyane/auto-agent-k8s:1.1.0
 
 # Pinned tool versions. `make tools` downloads them into bin/tools.
 GOLANGCI_LINT_VERSION ?= v1.64.8

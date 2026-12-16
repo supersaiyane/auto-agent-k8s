@@ -4,6 +4,10 @@ These entries describe the source in this checkout. Check the
 [chart and image revision](../GUIDE.md#45-upgrade-and-uninstall) and
 [findings and fixes](../../tasks/ISSUES.md) before enabling fixes.
 
+See the [v1.1.0 status table](../../README.md#implementation-status) and
+[staging criteria](../releases/v1.1.0.md). Incident grouping, OIDC and
+quota increases are [deferred](../plans/README.md#deferred-work).
+
 ## Capabilities and prerequisites
 
 | Feature | Proof | Notes |

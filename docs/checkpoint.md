@@ -77,6 +77,7 @@
 | 2026-12-15 | ISS-121 | Fixed | [Deliberate raw failure](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49598575569) skipped an inert image job using the same dependency condition. The normal master push passed raw teardown and published the image. | [Push evidence](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49601005644) |
 | 2026-12-15 | ISS-119 | Fixed | Measured 60 persistent findings in 30 minutes at 10.00 status updates per second. Detection p95 was 4.46 ms. Leader and watcher recovery took 15.00 and 15.01 seconds respectively. Pod identities and specs were unchanged. | [Scale log](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49597934729/job/152732923933) |
 | 2026-12-16 | ISS-122 | Fixed | Wait for each role before comparing the signed digest. The downloaded release chart passed a fresh install. | [Verified release](../tasks/STATUS.md#verified-release) |
+| 2026-12-16 | v1.1.0 | Staging in dry-run | Release packaging, staging checks and implementation status. Future development deferred. | [Release instructions](releases/v1.1.0.md), [plans](plans/README.md) |
 
 ## Next action
 

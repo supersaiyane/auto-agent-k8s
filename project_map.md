@@ -29,10 +29,11 @@ The Helm chart deploys a node DaemonSet and a controller Deployment.
 | docs/CONFIGURATION.md | Every setting: env var, Helm value, allowed values, default, effect, reading file; checked by internal/policy/configref_test.go |
 | docs/plans/ | PLAN-001 (safety hardening, done, PR #1); PLAN-002 (config reload, weak features, fix ladder, coverage; owner decisions recorded 2026-10-07, phase 8 next); PLAN-003 (read-only terminal, after PLAN-002 phase 13) |
 | docs/adr/ | ADR-001 (node and controller roles), ADR-002 (watch scope and fix scope, Settings tab; accepted 2026-10-08, not built yet: PLAN-002 11.8) |
+| docs/releases/ | Version-specific release notes, packages and staging checks |
 | docs/GUIDE.md | Complete guide by reader level: concepts, local try-out, deploy, configuration, dashboard, API, operations, troubleshooting, architecture, security, developing |
 | README.md | Entry point: how it works, guarantees with their tests, install, develop, full feature table (kept in step with docs/wiki/23-feature-status.md) |
 | docs/wiki/ | Wiki docs (23-feature-status.md) |
 | scripts/ | check-writing.sh (dash ratchet), coverage-check.sh (floor and strict set), e2e-cluster.sh (shared cluster ownership and cleanup), test-e2e-cluster.sh (stub regression), package-chart.sh (release digest packaging), verify-release.sh (signature and live agent image checks), scale.py (synthetic pod status traffic and failover), e2e-kind.sh (Helm install on kind: dry-run, API, node findings on every controller, RBAC), e2e-raw.sh (deploy.sh and teardown.sh on kind), ui-test.mjs (dashboard in headless Chrome over the DevTools protocol) |
 | Makefile | build, test, tools (pinned), lint, vuln, check-writing, helm-lint, verify, verify-full, e2e |
-| .github/workflows/ci.yaml | Verification, kind and mutation checks. Eligible pushes scan, generate an SBOM, publish the scanned image, sign its digest and test the packaged chart on kind. |
+| .github/workflows/ci.yaml | Verification, kind and mutation checks. Eligible pushes scan, generate an SBOM, publish the scanned image, sign its digest and test the packaged chart on kind. An explicit release commit matching the chart version also publishes the verified OCI chart, versioned image and release assets. |
 | .github/workflows/scale.yaml | Runs the isolated watcher load and recovery test. See [scale validation](tasks/STATUS.md#scale-validation). |

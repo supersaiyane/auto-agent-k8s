@@ -1,19 +1,27 @@
 # Status
 
-Updated 2026-12-16 for [tested release revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
+Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
 ## Changes since v1.0.0
 
 | Revision | What changed | Operator action |
 | --- | --- | --- |
 | [v1.0.1](https://github.com/supersaiyane/auto-agent-k8s/tree/v1.0.1) | MIT license and README badges | No remediation change |
-| [PR #23](https://github.com/supersaiyane/auto-agent-k8s/pull/23) on master | Node remediation opt-in, conditional RBAC, policy readiness and precedence, scheduled check cancellation on lease loss | [Review the upgrade checklist](../docs/GUIDE.md#45-upgrade-and-uninstall). The chart still defaults to image `1.0.0`. |
+| [PR #23](https://github.com/supersaiyane/auto-agent-k8s/pull/23) on master | Node remediation opt-in, conditional RBAC, policy readiness and precedence, scheduled check cancellation on lease loss | [Review the upgrade checklist](../docs/GUIDE.md#45-upgrade-and-uninstall). That revision used the older image default. |
 | Same merge | Go 1.26.12, x/net v0.64.0 and digest-pinned builder. Image publication waits for mutation checks and uses the scanned build. | The [push workflow](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49545769920) passed. Match the chart to the deployed digest. |
 | [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25) on master | Shared policy reservations, guarded approvals, dry-run simulation, watcher retries and release validation | Upgrade all roles together in dry-run. Review queued approvals and allow the old policy window to expire. |
+| [v1.1.0](../docs/releases/v1.1.0.md) | Versioned release assets, OCI chart and staging checklist | Validate in dry-run. Review [deferred features](../docs/plans/README.md#deferred-work) separately. |
 
 ## Validation
 
 ### Verified release
+
+For v1.1.0, use [GitHub Releases](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.1.0)
+and the digest recorded in its `image.txt`. The prior [master run at acfa8b2](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714416865)
+passed verification, mutation tests, both E2E paths, image publication and
+fresh installation. The digest below belongs only to its earlier baseline.
+
+#### Historical verification at ba5f142
 
 [Image publication](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49601005644/job/152754946485)
 produced the signed image below and the chart artifact
@@ -28,7 +36,7 @@ image IDs matched the digest. No image override was used.
 ghcr.io/supersaiyane/auto-agent-k8s@sha256:b6cdeaf9f1ad39ef1e05b9708bf05fd93691ff4aed34173faa140c0430e0449f
 ```
 
-Use the matching packaged chart. The source default `1.0.0` predates these changes.
+The source default at that revision was `1.0.0`. Do not use that tag for the pilot.
 
 ### Remote verification
 

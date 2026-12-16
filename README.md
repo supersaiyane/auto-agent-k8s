@@ -1,11 +1,11 @@
 # auto-agent-k8s
 
 [![CI](https://github.com/supersaiyane/auto-agent-k8s/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/supersaiyane/auto-agent-k8s/actions/workflows/ci.yaml)
-[![Release](https://img.shields.io/github/v/tag/supersaiyane/auto-agent-k8s?sort=semver&label=release&color=blueviolet)](https://github.com/supersaiyane/auto-agent-k8s/tags)
+[![Release](https://img.shields.io/github/v/release/supersaiyane/auto-agent-k8s?sort=semver&label=release&color=blueviolet)](https://github.com/supersaiyane/auto-agent-k8s/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/go-1.26-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Kubernetes](https://img.shields.io/badge/kubernetes-agent-326CE5?logo=kubernetes&logoColor=white)](docs/GUIDE.md)
-[![Helm](https://img.shields.io/badge/helm%20chart-1.0.0-0F1689?logo=helm&logoColor=white)](charts/auto-agent)
+[![Helm](https://img.shields.io/badge/helm%20chart-1.1.0-0F1689?logo=helm&logoColor=white)](charts/auto-agent)
 [![Coverage](https://img.shields.io/badge/coverage-95%25-brightgreen)](scripts/coverage-check.sh)
 [![Mutation tested](https://img.shields.io/badge/mutation%20tested-gremlins-orange)](Makefile)
 [![Default mode](https://img.shields.io/badge/default%20mode-dry--run-informational)](docs/CONFIGURATION.md)
@@ -19,12 +19,28 @@ configuration change.
 workloads or nodes. It still maintains its leader lease and can write its
 own settings and approval records. The default fix scope is empty.
 
-> **Upgrading from v1.0.x?** The chart still defaults to image `1.0.0`.
-> [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25) adds shared
-> policy budgets and approval identity checks. Use the matching chart artifact
-> and signed image from a [verified push](tasks/STATUS.md#validation).
-> Install in dry-run first. Old pending approvals require fresh proposals.
-> [Check the image and any cordoned nodes before upgrading](docs/GUIDE.md#45-upgrade-and-uninstall).
+## Staging decision for v1.1.0
+
+**Go for supervised dry-run staging.** Use the [release packages](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.1.0)
+and [staging checklist](docs/releases/v1.1.0.md). Keep workload fixes and
+node remediation disabled. Validate the target cluster's permissions,
+alert destinations and resource use before authorizing repairs.
+
+> **Upgrading from v1.0.x?** Use the digest-pinned chart archive.
+> Upgrade both roles together and request fresh proposals for legacy approvals.
+> [Check the upgrade steps](docs/GUIDE.md#45-upgrade-and-uninstall).
+
+## Improvements on 2026-12-15 and 2026-12-16
+
+| Date | Improvement | Evidence |
+| --- | --- | --- |
+| 2026-12-15 | Node remediation became opt-in. Policy checks wait for readiness and leader work stops on lease loss. | [PR #23](https://github.com/supersaiyane/auto-agent-k8s/pull/23) |
+| 2026-12-15 | Shared hourly policy budgets survive leadership changes and Helm upgrades. Dry-run models repeated attempts locally. | [Budget design](docs/adr/ADR-004-policy-budgets.md) |
+| 2026-12-15 | Approvals recheck target identity and current policy. A replacement CronJob was refused after failover. | [Live test](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49596370300/job/152729774979) |
+| 2026-12-15 | Watcher overflow triggers a cache rescan. Sustained synthetic updates and recovery were measured separately. | [Scale results and limits](tasks/STATUS.md#scale-validation) |
+| 2026-12-15 | Both installation paths protect existing kind clusters. Raw deployment must pass before image publication. | [Verification](tasks/STATUS.md#remote-verification) |
+| 2026-12-16 | Release checks wait for both rollouts and compare every ready agent with the signed digest. | [Clean installation](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714416865) |
+| 2026-12-16 | Versioned container, Helm archive, SBOM and checksums share a release. | [Package and staging instructions](docs/releases/v1.1.0.md) |
 
 ## What the agent can change
 
@@ -154,6 +170,22 @@ The feature inventory describes the source on `master`. Every detector has a tes
 that way). Code paths and tests for each row:
 [docs/wiki/23-feature-status.md](docs/wiki/23-feature-status.md).
 
+### Implementation status
+
+| Capability | Status | Staging considerations |
+| --- | --- | --- |
+| Pod, workload, node, network and storage findings | Implemented | Some signals need Prometheus or metrics-server. |
+| Node agents, controller election and durable event history | Tested on kind | Check recovery with your node count and resource limits. |
+| Policy gate, shared reservations and scoped dry-run | Tested on kind | Policy budgets are shared. Local rate limits and previews reset on restart. |
+| Workload restart, rollback, scaling, reload and cleanup | Implemented, writes disabled by default | Review proposed fixes before enabling selected namespaces. |
+| Approval queue and Slack decisions | Failover and replay tested | Configure approvers and a signing secret. |
+| Node cordon and pressure eviction | Opt-in | Leave disabled in the pilot. Cordon affects scheduling cluster-wide. |
+| Dashboard, token authentication and read-only terminal | Implemented | Protect the shared token. Personal OIDC sign-in is deferred. |
+| Alerts, ticketing, GitOps, log storage and LLM diagnosis | Configuration dependent | Test with non-production destinations and credentials. |
+| Quota and LimitRange findings | Guided only | Operators decide whether to change capacity. |
+| Deployment history and duplicate suppression | Implemented | Grouping different findings by common cause is deferred. |
+| Helm, raw manifests, image signing and release checks | Automated | Use the versioned release chart for its pinned image digest. |
+
 ### Detection
 
 | Area | What it detects | Notes |
@@ -250,19 +282,14 @@ leader change does not lose it (ADR-003).
 
 ## Upcoming features
 
-Not built yet. Each will get a plan in [docs/plans/](docs/plans/) before work
-starts.
+Development is deferred. The [plan index](docs/plans/README.md) separates
+delivered work from these proposals.
 
-1. **Group related incidents.** The deployment tracker already records recent rollouts. Group findings with one cause into one incident,
-   for example a node under memory pressure and the pods failing on it, so one
-   problem sends one alert and gets one fix.
-2. **OIDC sign-in for the dashboard.** Per-person sign-in instead of one
-   shared bearer token, so the audit log names who did what and changing the
-   fix scope can be limited to named people.
-3. **Automatic ResourceQuota raises behind an owner-set ceiling.** Today
-   quota exhaustion is a guided fix: the agent says what to raise and a person
-   does it (ISS-077). The plan is to let it raise a quota through the gate,
-   never past a ceiling the owner sets in the chart.
+| Feature | Current behavior | Deferred scope |
+| --- | --- | --- |
+| [PLAN-005](docs/plans/PLAN-005-incident-grouping.md) | Deployment history and deduplication | Group related findings under a common cause and coordinate notifications. |
+| [PLAN-006](docs/plans/PLAN-006-dashboard-oidc.md) | Shared bearer token | Individual OIDC sign-in, permissions and attribution. |
+| [PLAN-007](docs/plans/PLAN-007-quota-ceilings.md) | Guided quota advice under ISS-077 | Approved quota increases subject to owner-defined ceilings. |
 
 ## Documentation
 

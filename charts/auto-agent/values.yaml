@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/supersaiyane/auto-agent-k8s
-  tag: "1.0.0"
+  tag: "1.1.0"
   # Pin the image by digest in production (CLAUDE.md constraint 11): when set,
   # the pods use repository@digest and tag is ignored.
   digest: ""

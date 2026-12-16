@@ -161,9 +161,9 @@ election, forbidden reads and cleanup. Look for `e2e: PASS` and
    reach port 8080. Add your ingress controller's namespace too if Slack
    callbacks come in through it.
 4. Select a verified image built from the same revision as your chart.
-   The default tag `1.0.0` predates the safety changes. Check the
-   [published digest and build evidence](../tasks/STATUS.md#validation)
-   for the tested revision or build and publish your matching revision.
+   The source chart defaults to `1.1.0`. Prefer the
+   [release archive and verification steps](releases/v1.1.0.md)
+   for the signed digest. Check the platform before installing.
    Pin the registry digest in `image.digest`. It overrides `image.tag`.
    If the image job failed, do not assume `latest` contains this revision.
 
@@ -943,4 +943,4 @@ Work is planned in [docs/plans/](plans/), tracked in
 ### 12.4 Known gaps
 
 See [tasks/ISSUES.md](../tasks/ISSUES.md). No issue is open as of 2026-10-12.
-Planned work is listed under Upcoming features in the [README](../README.md).
+The [plans index](plans/README.md) lists delivered work and deferred proposals.
