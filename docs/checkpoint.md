@@ -81,7 +81,7 @@
 | 2026-12-16 | ISS-123 | Fixed | Local kind confirmed each safety decision and pod state. The runner removed the disposable cluster. | [PLAN-008 evidence](plans/PLAN-008-e2e-safety.md#evidence) |
 | 2026-12-16 | Project pause | Deferred | Consolidated staging, safety tests and development proposals in the existing tracker. | [Resume here](../tasks/ISSUES.md#open-work) |
 
-[TEST-07](../tasks/ISSUES.md#reloader-e2e-tests) has a local runner. Retry `./run.sh 42` when Docker is reachable. Confirm ISS-124 before closure.
+[TEST-07](../tasks/ISSUES.md#reloader-e2e-tests) passed six live cases. Resume with REL-10, REL-05, REL-08 and REL-06. Verify REL-05 before closing ISS-124.
 
 On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documentation) to the backlog. Start with the existing wiki and map features to instructions before filling gaps.
 

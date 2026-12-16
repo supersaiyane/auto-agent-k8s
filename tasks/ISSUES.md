@@ -14,11 +14,9 @@ Historical findings retain their original evidence. Future work is counted separ
 
 ## Open work
 
-**Local retry on 2026-12-16.** Both `./run.sh 42` and `./run.sh 6` passed
-their offline checks, including Go race tests. The Docker Desktop socket
-existed, but the sandbox denied access during `kind get clusters`.
-Neither live suite created a cluster. Rerun both from a Docker-enabled
-terminal and record each result before closing any live case.
+**Local kind run on 2026-12-16.** Option 6 passed dry-run, policy, scope,
+repair, RBAC, corrupt ledger and missing ledger checks. Both disposable
+clusters were removed. Option 42 results are recorded below.
 
 **Staging starts with STG-01.** The first engineering task is TEST-01. Keep workload
 fixes and node remediation off for the pilot. Production rollout requires a
@@ -81,24 +79,23 @@ TEST-07. The existing [Helm test](../scripts/e2e-kind.sh) covers rapid
 ConfigMap edits against one Deployment in dry-run and fix modes.
 
 2026-12-16: [run.sh](../run.sh) option 41 (`make test-reloader`) passed offline.
-Option 42 (`make e2e-reloader`) stopped before cluster creation because Docker
-was unavailable. Run [the live cases](../docs/wiki/08-testing.md#reloader-checks)
-before claiming any REL pass. CI evidence requires the later push. Use an isolated kind cluster, synthetic secrets and
-bounded waits. Verify cleanup on success and failure. Record rollout order,
-revision counts and redacted evidence for each case before closing TEST-07.
+Option 42 passed six cases on kind. REL-10 failed the recovered pod
+environment check before the evidence scan. REL-05, REL-08 and REL-06
+did not run. CI evidence remains open. See [live cases](../docs/wiki/08-testing.md#reloader-checks).
+Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852023132ef77570fb943cf7190ed980`.
 
 | Scenario | Priority | State | Setup | Pass condition |
 | --- | --- | --- | --- | --- |
 | REL-01 | P0 | Pending | Change a key shared by three Deployments. | Each rolls once. Each rollout finishes healthy before the next begins. |
 | REL-02 | P0 | Pending | Change only an unused key in a ConfigMap with explicit key references. | Pod UIDs and workload revisions stay unchanged beyond the debounce window. |
 | REL-03 | P0 | Pending | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. |
-| REL-04 | P0 | Pending | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. |
+| REL-04 | P0 | Done locally | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. 2026-12-16 kind generation deltas `{'rel-04-api': 1}` |
 | REL-05 | P0 | Pending | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. |
 | REL-06 | P0 | Pending | Replace the leader during a rollout. | Old leader stops dispatching. Verify the new leader handles remaining work without duplicate or overlapping restarts. |
 | REL-07 | P1 | Pending | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. |
 | REL-08 | P1 | Pending | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. |
 | REL-09 | P1 | Pending | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. |
-| REL-10 | P0 | Pending | Rotate synthetic Secret markers and exercise success and failure paths. | Confirm reload records exist. Neither old nor new values appear in dashboard, API responses, logs or captured alerts. |
+| REL-10 | P0 | In progress | Rotate synthetic Secret markers and exercise success and failure paths. | Confirm reload records exist. Neither old nor new values appear in dashboard, API responses, logs or captured alerts. |
 
 ## User documentation
 
