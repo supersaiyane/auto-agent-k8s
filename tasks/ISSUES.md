@@ -8,7 +8,7 @@
 | --- | --- |
 | Open review findings | 0 |
 | Resolved findings | 131 total, 127 fixed and 4 closed by decision |
-| Roadmap | 27 total, 9 done, 3 pending, 10 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 10 done, 3 pending, 9 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -62,7 +62,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | --- | --- | --- | --- | --- |
 | TEST-01 | P0 | Done | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. ISS-131 fixed. The successor read the claim while the result was pending and refused replay. The old term blocked further dispatch. One suspended Job, one reservation and one success audit remained. |
 | TEST-02 | P0 | Done | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. 2026-12-17: Passed on kind. Revocation was audited, replay created no revoked Job and a new approval created one Job after restoration. The later original approval check failed separately under ISS-130. |
-| TEST-03 | P0 | In progress | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. 2026-12-16: TestApprovalAPILoss and TestBudgetPreviewFailureAndExpiry passed separately. Verify combined failures on kind. 2026-12-17: Both TEST-03 phases passed offline under the race detector. Run option 44 to verify revalidation and the shared budget on kind. |
+| TEST-03 | P0 | Done | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. An interrupted target read left zero reservations until a new approval succeeded. A lost creation response retained the reservation. The fresh request checked the live target and hit the hourly cap. Each case ended with one Job. |
 | TEST-04 | P1 | In progress | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. Verify live recovery and escalation beyond the dedup window. |
 | TEST-05 | P1 | Done | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. 2026-12-17: Offline checks passed for both HPA directions and a reduced policy limit. All three checks passed with real Kubernetes objects and controlled CPU readings on kind. |
 | TEST-06 | P1 | In progress | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. 2026-12-16: TestGateFailureRecoveryWindow passed under virtual time through the exact reset boundary. Live recovery remains open. 2026-12-17: TestSafetyRecovery/breaker passed with two API conflicts, two blocks and one post-reset write. Option 44 repeats this probe on kind. |
