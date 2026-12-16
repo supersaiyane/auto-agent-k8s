@@ -8,6 +8,8 @@ Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 **ISS-124** is awaiting live verification. The local reloader regression passed with the race detector. Verify surge readiness and a failed second Deployment in kind before closure.
 
+**TEST-02 and ISS-125** have a passing local approval regression. The Helm scenario now revokes scope after failover and checks the audit and Job list. Live confirmation is pending.
+
 ## Changes since v1.0.0
 
 | Revision | What changed | Operator action |

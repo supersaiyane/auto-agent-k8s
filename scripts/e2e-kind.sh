@@ -312,7 +312,7 @@ helm upgrade auto-agent "$CHART" --kube-context "$CTX" -n "$NS_AGENT" --reuse-va
 k -n "$NS_AGENT" rollout restart deployment/auto-agent-controller >/dev/null
 k -n "$NS_AGENT" rollout status deployment/auto-agent-controller --timeout 120s >/dev/null
 k -n "$NS_AGENT" patch configmap auto-agent-config --type merge -p '{"data":{"AUTO_MODE":"fix"}}' >/dev/null
-for cron in approve-demo approve-stale; do
+for cron in approve-demo approve-stale approve-revoked; do
 k -n "$NS_TEST" create cronjob "$cron" --image=busybox:1.36 --schedule='0 0 1 1 *' -- sh -c 'echo ran' >/dev/null
 CJ_UID=$(k -n "$NS_TEST" get cronjob "$cron" -o jsonpath='{.metadata.uid}')
 NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -369,15 +369,17 @@ print(next((a["id"] for a in items if a["workload"] == "cronjob/"+sys.argv[1] an
 }
 APPROVAL_ID=""
 STALE_ID=""
+REVOKED_ID=""
 deadline=$(( $(date +%s) + 120 ))
 while [ "$(date +%s)" -lt "$deadline" ]; do
  APPROVAL_ID=$(pending_id approve-demo)
  STALE_ID=$(pending_id approve-stale)
- if [ -n "$APPROVAL_ID" ] && [ -n "$STALE_ID" ]; then break; fi
+ REVOKED_ID=$(pending_id approve-revoked)
+ if [ -n "$APPROVAL_ID" ] && [ -n "$STALE_ID" ] && [ -n "$REVOKED_ID" ]; then break; fi
  sleep 5
 done
 kill "$PF" 2>/dev/null || true
-if [ -z "$APPROVAL_ID" ] || [ -z "$STALE_ID" ]; then fail "missing CronJob approval within 120s"; fi
+if [ -z "$APPROVAL_ID" ] || [ -z "$STALE_ID" ] || [ -z "$REVOKED_ID" ]; then fail "missing CronJob approval within 120s"; fi
 k -n "$NS_TEST" delete cronjob approve-stale --wait >/dev/null
 k -n "$NS_TEST" create cronjob approve-stale --image=busybox:1.36 --schedule='0 0 1 1 *' -- sh -c 'echo replacement' >/dev/null
 STORED=$(k -n "$NS_AGENT" get configmap auto-agent-approvals -o jsonpath='{.data.queue\.json}')
@@ -412,6 +414,21 @@ slack_press() {
 		http://127.0.0.1:18121/api/slack/actions
 }
 jobs_made() { k -n "$NS_TEST" get jobs --no-headers 2>/dev/null | grep -c '^approve-demo-manual-' || true; }
+# TEST-02: revoke writes after the proposal survives a leadership change.
+SCOPE_URL=http://127.0.0.1:18121/api/scope
+[ "$(put_scope '{"fixNamespaces":[],"confirm":[]}')" = 204 ] || fail "cannot revoke approval scope"
+wait_scope_log "is now [] (dashboard choice: true)" || fail "scope revocation did not converge"
+APPROVAL_ID="$REVOKED_ID" slack_press >/dev/null
+curl -fsS -H 'Authorization: Bearer e2e-token' 'http://127.0.0.1:18121/api/events?limit=500&type=audit' |
+  python3 -c '
+import json,sys
+sys.exit(0 if any(e.get("workload") == "cronjob/approve-revoked" and
+    e.get("result") == "blocked" and "outside the fix scope" in e.get("message", "")
+    for e in json.load(sys.stdin)) else 1)' || fail "missing scope denial audit"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer e2e-token' -X DELETE "$SCOPE_URL")
+[ "$CODE" = 204 ] || fail "scope restoration failed"
+wait_scope_log "is now [default] (dashboard choice: false)" || fail "scope restoration did not converge"
+APPROVAL_ID="$REVOKED_ID" slack_press >/dev/null
 PRESS=$(slack_press)
 sleep 3
 FIRST=$(jobs_made)
@@ -421,6 +438,7 @@ SECOND=$(jobs_made)
 STALE_RESPONSE=$(APPROVAL_ID="$STALE_ID" slack_press)
 echo "$STALE_RESPONSE" | grep -q "approval target changed" || fail "replacement was not refused: $STALE_RESPONSE"
 JOBS=$(k -n "$NS_TEST" get jobs -o name)
+case "$JOBS" in *job.batch/approve-revoked-manual-*) fail "revoked approval created a job" ;; esac
 case "$JOBS" in *job.batch/approve-stale-manual-*) fail "stale approval created a job" ;; esac
 log "new leader refused the replaced CronJob (ISS-115)"
 kill "$PF" 2>/dev/null || true
@@ -433,7 +451,7 @@ k -n "$NS_TEST" get jobs | grep -E 'NAME|approve-demo' || true
 STORED=$(k -n "$NS_AGENT" get configmap auto-agent-approvals -o jsonpath='{.data.queue\.json}')
 echo "$STORED" | python3 -c "import json,sys; r=[a for a in json.load(sys.stdin) if a['id']=='$APPROVAL_ID'][0]; sys.exit(0 if (r['state'],r.get('by'),r.get('result'))==('approved','slack:$APPROVER_ID','applied') else 1)" \
 	|| fail "stored approval is not approved and applied: $STORED"
-k -n "$NS_TEST" delete cronjob approve-demo approve-stale >/dev/null   # its Jobs go with it (owner references)
+k -n "$NS_TEST" delete cronjob approve-demo approve-stale approve-revoked >/dev/null   # its Jobs go with it (owner references)
 log "approved on the new leader: one job made, the replay refused, the ConfigMap records who approved"
 AGENT_POD="$NEW_LEADER"
 
