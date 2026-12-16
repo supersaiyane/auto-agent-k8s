@@ -8,11 +8,13 @@
 | --- | --- |
 | Open review findings | 0 |
 | Resolved findings | 131 total, 127 fixed and 4 closed by decision |
-| Roadmap | 27 total, 11 done, 3 pending, 8 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 12 done, 3 pending, 7 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
+
+**2026-12-17 option 45.** TEST-04 passed. The runner removed the disposable cluster. Log `/tmp/auto-agent-rollback.log` SHA-256 `5b16a70faf6265c87079529c844bcdd99f5affa77b06e443e8b1c4b92615b2e6`.
 
 **2026-12-17 option 44.** Disposable recovery cluster removed. Log `/tmp/auto-agent-recovery.log` SHA-256 `f29bb9bed84ac5857b547e176c1c284c97de3ba61cd5f2dafc337411be23c622`.
 
@@ -63,7 +65,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-01 | P0 | Done | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. ISS-131 fixed. The successor read the claim while the result was pending and refused replay. The old term blocked further dispatch. One suspended Job, one reservation and one success audit remained. |
 | TEST-02 | P0 | Done | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. 2026-12-17: Passed on kind. Revocation was audited, replay created no revoked Job and a new approval created one Job after restoration. The later original approval check failed separately under ISS-130. |
 | TEST-03 | P0 | Done | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. An interrupted target read left zero reservations until a new approval succeeded. A lost creation response retained the reservation. The fresh request checked the live target and hit the hourly cap. Each case ended with one Job. |
-| TEST-04 | P1 | In progress | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. 2026-12-17: TestSafetyRollback passed under the race detector with a denied write, one local escalation, a blocked retry after the dedup window and an authorized rollback. Verify readiness with option 45. |
+| TEST-04 | P1 | Done | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. 2026-12-17: TestSafetyRollback passed under the race detector with a denied write, one local escalation, a blocked retry after the dedup window and an authorized rollback. Codex verified option 45 on kind v1.35.0. Revision 1 was restored with one ready, updated and available replica. |
 | TEST-05 | P1 | Done | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. 2026-12-17: Offline checks passed for both HPA directions and a reduced policy limit. All three checks passed with real Kubernetes objects and controlled CPU readings on kind. |
 | TEST-06 | P1 | Done | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. After two API conflicts the breaker blocked two attempts, including one after the conflict cleared. A second client observed the successful write after reset. |
 | TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The new e2e-reloader CI job awaits the planned push. |
