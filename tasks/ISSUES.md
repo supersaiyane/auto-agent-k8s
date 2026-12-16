@@ -18,7 +18,7 @@ Historical findings retain their original evidence. Future work is counted separ
 repair, RBAC, corrupt ledger and missing ledger checks. Both disposable
 clusters were removed. Option 42 results are recorded below.
 
-**Staging starts with STG-01.** The first engineering task is TEST-01. Keep workload
+**Staging starts with STG-01.** The next live check is TEST-02 via `./run.sh 4`. Keep workload
 fixes and node remediation off for the pilot. Production rollout requires a
 separate decision.
 
@@ -57,7 +57,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | ID | Priority | State | Test next | Pass condition |
 | --- | --- | --- | --- | --- |
 | TEST-01 | P0 | In progress | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-16: TestApprovalLossDuringDispatch passed with fake clients. Live lease loss remains open. |
-| TEST-02 | P0 | In progress | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. |
+| TEST-02 | P0 | In progress | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. 2026-12-17: Offline approval race tests passed. The Helm test now creates a fresh CronJob proposal after scope restoration and checks exactly one Job after replay. Live verification pending. |
 | TEST-03 | P0 | In progress | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. 2026-12-16: TestApprovalAPILoss and TestBudgetPreviewFailureAndExpiry passed separately. Verify combined failures on kind. |
 | TEST-04 | P1 | In progress | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. Verify live recovery and escalation beyond the dedup window. |
 | TEST-05 | P1 | In progress | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. |

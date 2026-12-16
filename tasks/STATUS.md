@@ -8,7 +8,7 @@ Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 **ISS-124** closed after REL-01 and REL-05 confirmed sequential rollout and recovery on kind.
 
-**TEST-02 and ISS-125** have a passing local approval regression. The Helm scenario now revokes scope after failover and checks the audit and Job list. Live confirmation is pending.
+**TEST-02 and ISS-125** have a passing local approval regression. The Helm scenario revokes scope after failover, checks the audit and requires a new post-restoration approval to create exactly one Job after replay. Live confirmation is pending.
 
 **ISS-128** closed locally after REL-08 confirmed one revision with both
 updated values. REL-10 passed synthetic Secret rotation and recovery.
