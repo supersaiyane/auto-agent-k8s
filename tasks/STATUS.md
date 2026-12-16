@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-15 against [master at d944363](https://github.com/supersaiyane/auto-agent-k8s/commit/d94436387dbc11cb409b6d55e290d724ff1099b6).
+Updated 2026-12-16 for [tested release revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
 ## Changes since v1.0.0
 
@@ -9,20 +9,59 @@ Updated 2026-12-15 against [master at d944363](https://github.com/supersaiyane/a
 | [v1.0.1](https://github.com/supersaiyane/auto-agent-k8s/tree/v1.0.1) | MIT license and README badges | No remediation change |
 | [PR #23](https://github.com/supersaiyane/auto-agent-k8s/pull/23) on master | Node remediation opt-in, conditional RBAC, policy readiness and precedence, scheduled check cancellation on lease loss | [Review the upgrade checklist](../docs/GUIDE.md#45-upgrade-and-uninstall). The chart still defaults to image `1.0.0`. |
 | Same merge | Go 1.26.12, x/net v0.64.0 and digest-pinned builder. Image publication waits for mutation checks and uses the scanned build. | The [push workflow](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49545769920) passed. Match the chart to the deployed digest. |
+| [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25) on master | Shared policy reservations, guarded approvals, dry-run simulation, watcher retries and release validation | Upgrade all roles together in dry-run. Review queued approvals and allow the old policy window to expire. |
 
 ## Validation
 
+### Verified release
+
+[Image publication](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49601005644/job/152754946485)
+produced the signed image below and the chart artifact
+`chart-ba5f142ff8405d0e01c00622ecede561d3e581e5`.
+The first verification failed when Helm returned before the node was ready.
+On 2026-12-16 the [fresh kind install](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714104052/job/153141496342)
+downloaded that artifact, verified the image signature against the master
+workflow identity and waited for both rollouts. All ready controller and node
+image IDs matched the digest. No image override was used.
+
+```text
+ghcr.io/supersaiyane/auto-agent-k8s@sha256:b6cdeaf9f1ad39ef1e05b9708bf05fd93691ff4aed34173faa140c0430e0449f
+```
+
+Use the matching packaged chart. The source default `1.0.0` predates these changes.
+
+### Remote verification
+
+[PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25) passed
+[verification](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49596370300/job/152727382467).
+Measured coverage was 95.1% against a 95.0% floor with each counted
+package at 90% or above and the strict set at 100%. The Go vulnerability
+scan found no vulnerabilities. [Mutation testing](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49596370300/job/152729774998)
+detected all 198 measured mutations across the targeted packages.
+
+[Helm E2E](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49596370300/job/152729774979)
+confirmed the controller and node service accounts could reserve capacity,
+only one could take the final slot, and the ledger survived failover and
+upgrade. The new leader rejected a replacement CronJob, created one Job
+for the unchanged target and refused replay.
+
+[Raw E2E](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49596370300/job/152729775093)
+passed installation, secret preservation, RBAC and scoped teardown.
+The [isolated negative test](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49598575569)
+copied the image job dependencies and condition, replacing publication
+with an inert step. Only the raw prerequisite failed by design. GitHub
+skipped the image job.
+
 ### Local changes after d944363
 
-**Recheck on 2026-12-15.** No additional closures. The cluster protection
+**Local checks on 2026-12-15.** The cluster protection
 test passed again. Docker denied socket access during `docker info`, before
-any registry lookup. Live cluster tests remain pending. [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25)
+any registry lookup. Live tests ran on GitHub. [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25)
 started remote validation. The [first run](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49595807445)
 flagged the missing sentinel declaration for ISS-115. Registered
 `ErrApprovalStale` alongside the other approval errors. The release job
 now checks the image signature, installs the downloaded chart without
-overrides and checks live controller and node image IDs (ISS-122). See [open work](ISSUES.md#open-work)
-for the evidence needed to close each item.
+overrides and checks live controller and node image IDs (ISS-122). See the [tracker](ISSUES.md) for resolutions.
 
 On 2026-12-15 the stub test reproduced deletion of an existing cluster on
 both original paths. After ISS-120, `sh scripts/test-e2e-cluster.sh` passed
@@ -30,8 +69,7 @@ with sh, dash and bash as the runner shell. It checks collisions, list and
 creation failures, downstream errors, retention, changed identity and
 cleanup on success or deletion failure. The workflow now requires raw E2E
 before publication (ISS-121). A local YAML check confirmed the dependency.
-Docker socket access was denied and ShellCheck was unavailable. Live runs
-and Actions results for these changes remain pending.
+Docker socket access was denied and ShellCheck was unavailable. See the remote results above.
 
 ### ISS-113 verification on 2026-12-15
 
@@ -43,26 +81,25 @@ The local Kubernetes package run measured 92.9% statement coverage with
 network listener tests excluded. The new budget file and `applyMutation`
 measured 100% statement coverage. Build, vet, differential lint and Helm
 lint passed. The [kind test](../internal/kube/budget_kind_test.go) compiled.
-Live kind, mutation testing and full CI remain pending. The published
+The live run and mutation checks passed. The published
 baseline image below does not contain the shared budget.
 
 ### Safety and watcher regressions on 2026-12-15
 
-| Finding | Observed locally | Evidence still needed |
+| Finding | Observed locally | Scope and follow-up |
 | --- | --- | --- |
-| ISS-115 | A replacement HPA was modified before the change. Revalidation now blocks it after a simulated restart. Both valid and stale cases passed for all supported fixes. Approval error mapping passed. | Real leader transition, replacement refusal and replay checks in Helm E2E |
+| ISS-115 | A replacement HPA was modified before the change. Revalidation now blocks it after a simulated restart. Both valid and stale cases passed for all supported fixes. Approval error mapping passed. | Passed live failover, replacement refusal and replay checks |
 | ISS-117 | The original preview let repeated repairs and cleanup exceed their separate limits. Replay against live gate decisions, a concurrent last slot and hourly expiry passed. | Cross-agent simulated attempts are outside the local model |
-| ISS-118 | The previous full-pool test required dropping events. The replacement checks deferred work, retry counters, current state, cancellation and a single fake-client repair. | Sustained cluster measurement under ISS-119 |
+| ISS-118 | The previous full-pool test required dropping events. The replacement checks deferred work, retry counters, current state, cancellation and a single fake-client repair. | [Sustained status traffic passed](#scale-validation) |
 | ISS-014 | Full package lint exposed pre-existing unchecked revision parsing and test setup. Malformed and negative revisions were accepted before the fix. The regression and unrestricted lint checks on kube and ratelimit passed afterwards. | No claim about unrelated packages |
-| ISS-122 | The packaging script refused a malformed digest. A synthetic valid digest appeared in both packaged workloads. | A signed push and clean cluster install |
+| ISS-122 | The packaging script refused a malformed digest. A synthetic valid digest appeared in both packaged workloads. | [Signature and clean install passed](#verified-release) |
 
-The final local race run measured 93.2% statement coverage for
+An earlier local race run measured 93.2% statement coverage for
 `internal/kube`, 100.0% for `internal/ratelimit` and
 100.0% for `internal/obs`. Listener-dependent tests were excluded
 locally due to socket restrictions. Build, vet, differential lint, chart
 lint and the stubbed cluster lifecycle checks passed. The build reported
-a nonfatal module cache write restriction. Baseline CI results below
-do not verify these uncommitted changes.
+a nonfatal module cache write restriction. The baseline below predates PR #25.
 
 ### Scale validation
 
@@ -75,7 +112,7 @@ control plane and worker. Each real watcher follows a synthetic node with
 API pod records. The [driver](../scripts/scale.py) injects status updates,
 checks pod UIDs and specs, samples working sets and queue counters, and
 times crash detection from injection to the node log. It deletes a leader
-and a node agent separately. These are test targets. The run does not
+and a node agent separately. The run does not
 measure application container density or prove production capacity.
 
 Measured with `go test -race -count=5 -v ./internal/kube -run '^TestWatcherBurst$'`.
@@ -84,15 +121,16 @@ workers and a pod admission threshold of 200 queued keys. Measured p95
 time to first cache lookup ranged from 6.68 to 8.83 ms.
 This excludes the Kubernetes API, external integrations and remediation.
 
-Proposed test targets for ISS-119, not measured capacity or customer SLOs.
-Use an isolated, disposable multi-node lab in dry-run with synthetic workloads.
-Start with 1,000 pods and 10 status updates per second for 30 minutes.
-Record API request rates and throttling, queue delay, overflow and rescan
-counters, memory and leader recovery. During the run, restart the leader
-and a node agent. Suggested acceptance limits are p95 event handling below
-5 seconds in steady state, recovery within 120 seconds after disruption,
-memory below container limits, no lost persistent findings and no workload
-writes. Preserve logs with the commit, image digest and cluster topology.
+**ISS-119 passed on 2026-12-15.** Measured 60 persistent findings in 30 minutes at 10.00 status updates per second. Detection p95 was 4.46 ms. Leader and watcher recovery took 15.00 and 15.01 seconds respectively. Pod identities and specs were unchanged. [Scale log](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49597934729/job/152732923933)
+
+The test used 1,000 synthetic pod records at revision `7c280ed`.
+Measured cluster traffic averaged 15.65 requests per second with
+0 HTTP 429 responses. The largest sampled agent working set was
+21.17 MiB. The image ID was
+`sha256:d2d61643b18524e8cc469b5308ed4e9fd3a3ce8a29bdab01a6d92cc47e0f883e`.
+Recovery uses readiness and lease observations. Detection latency measures
+injection to the watcher log. No application containers ran for the synthetic
+records. Size a production pilot separately with representative applications.
 
 ### Baseline evidence
 
@@ -115,8 +153,8 @@ ghcr.io/supersaiyane/auto-agent-k8s@sha256:0e57e9dac69efe550d8a41a16cefe9f32cc75
 ## Remaining work
 
 Start in dry-run with a supervised pilot. See the [single findings tracker](ISSUES.md#open-work)
-for priorities, workarounds and acceptance tests. The GitHub open issue search
-returned no results on 2026-12-15. Repository findings remain active.
+for priorities, workarounds and acceptance tests. All tracked findings have resolutions.
+The [roadmap](../README.md#upcoming-features) lists separate feature proposals.
 
 ## Historical implementation notes
 

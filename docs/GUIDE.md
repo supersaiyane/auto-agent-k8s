@@ -163,12 +163,12 @@ election, forbidden reads and cleanup. Look for `e2e: PASS` and
 4. Select a verified image built from the same revision as your chart.
    The default tag `1.0.0` predates the safety changes. Check the
    [published digest and build evidence](../tasks/STATUS.md#validation)
-   for `d944363` or build and publish your matching revision.
+   for the tested revision or build and publish your matching revision.
    Pin the registry digest in `image.digest`. It overrides `image.tag`.
    If the image job failed, do not assume `latest` contains this revision.
 
 For the shared hourly budget, install the updated chart and an image built
-from the same source. The baseline digest above predates ISS-113. Keep all
+from the same source. The historical digest for `d944363` predates ISS-113. Keep all
 agents in dry-run during the upgrade. Previous in-memory counters cannot be
 imported. Allow a full policy window after the last old writer stops before
 enabling fixes if prior attempts must count toward the cap.

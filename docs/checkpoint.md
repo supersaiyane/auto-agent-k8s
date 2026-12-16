@@ -72,14 +72,16 @@
 | 2026-12-15 | ISS-120 and ISS-121 | Stub tests and workflow dependency checks passed locally | Shared kind lifecycle and raw CI job added. Live validation pending. | [Tracker](../tasks/ISSUES.md#open-work), [validation](../tasks/STATUS.md#validation) |
 | 2026-12-15 | ISS-113 | Local race tests passed, live kind pending | Shared hourly reservations, chart and raw grants, gate and regression tests | [ADR-004](adr/ADR-004-policy-budgets.md), [evidence](../tasks/STATUS.md#validation) |
 | 2026-12-15 | Approval, simulation, watcher and release work | Local regressions passed. Live verification pending. | Added identity checks, independent simulation windows, overflow recovery and chart packaging. Rechecked ISS-014. | [Tracker](../tasks/ISSUES.md#open-work), [scale plan](../tasks/STATUS.md#scale-validation) |
+| 2026-12-15 | ISS-113 | Fixed | Both service accounts competed for the last slot. Reservations survived leadership changes and a Helm upgrade. Mutation tests passed. | [CI evidence](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49596370300) |
+| 2026-12-15 | ISS-115 | Fixed | The new leader refused the replacement CronJob, ran the unchanged job once and rejected replay. | [Helm test](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49596370300/job/152729774979) |
+| 2026-12-15 | ISS-121 | Fixed | [Deliberate raw failure](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49598575569) skipped an inert image job using the same dependency condition. The normal master push passed raw teardown and published the image. | [Push evidence](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49601005644) |
+| 2026-12-15 | ISS-119 | Fixed | Measured 60 persistent findings in 30 minutes at 10.00 status updates per second. Detection p95 was 4.46 ms. Leader and watcher recovery took 15.00 and 15.01 seconds respectively. Pod identities and specs were unchanged. | [Scale log](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49597934729/job/152732923933) |
+| 2026-12-16 | ISS-122 | Fixed | Wait for each role before comparing the signed digest. The downloaded release chart passed a fresh install. | [Verified release](../tasks/STATUS.md#verified-release) |
 
 ## Next action
 
-Verify the working tree on a Docker host before merging. Run full verification,
-mutation tests and both E2E targets. Check the shared ledger through a Helm
-upgrade and stale CronJob rejection after leadership changes. Verify raw E2E
-blocks publication when it fails. On an authorized push, inspect the signed
-digest, install the packaged chart on a disposable cluster and compare both
-agent images. Run the [scale plan](../tasks/STATUS.md#scale-validation) before
-claiming capacity. Keep writes supervised and record results in the
-[tracker](../tasks/ISSUES.md#open-work).
+All [review findings](../tasks/ISSUES.md) have resolutions. Start a supervised
+dry-run pilot using the [verified release](../tasks/STATUS.md#verified-release)
+and the [upgrade checklist](GUIDE.md#45-upgrade-and-uninstall). Check event
+quality, resource usage and proposed actions against representative workloads.
+Keep node remediation off during the pilot. See [planned features](../README.md#upcoming-features).

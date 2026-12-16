@@ -20,11 +20,10 @@ workloads or nodes. It still maintains its leader lease and can write its
 own settings and approval records. The default fix scope is empty.
 
 > **Upgrading from v1.0.x?** The chart still defaults to image `1.0.0`.
-> [PR #23](https://github.com/supersaiyane/auto-agent-k8s/pull/23) is on
-> `master` at `45be011`. To use these changes, pair the updated chart with
-> an image built from that commit or a later revision containing it.
-> For the local budget and approval changes, use a matching new build. The
-> updated workflow packages a chart with the signed image digest after push.
+> [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25) adds shared
+> policy budgets and approval identity checks. Use the matching chart artifact
+> and signed image from a [verified push](tasks/STATUS.md#validation).
+> Install in dry-run first. Old pending approvals require fresh proposals.
 > [Check the image and any cordoned nodes before upgrading](docs/GUIDE.md#45-upgrade-and-uninstall).
 
 ## What the agent can change
@@ -121,6 +120,12 @@ Check `/api/status` and `/api/dry-run` with the dashboard token. Without a
 token the API returns 503. Keep node remediation disabled during the pilot.
 
 ## Develop
+
+**Run local E2E before pushing** when Docker Desktop is reachable.
+Use `docker info` to check access, then run `make e2e e2e-raw` from the
+repository root. The Helm target includes the dashboard test. GitHub repeats
+both installation paths on the pushed revision and verifies the signed
+artifact on a clean cluster after publication.
 
 **Use disposable kind clusters only.** Both E2E targets require a fresh
 cluster name and use a temporary kubeconfig. Follow [isolated test clusters](docs/GUIDE.md#isolated-test-clusters)
@@ -238,9 +243,9 @@ leader change does not lose it (ADR-003).
 | Feature | Status |
 | --- | --- |
 | `make verify` | Working; fails on any lint or govulncheck finding |
-| [PR #23 verification](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49542446095) | Passed race tests, lint, dependency scan, Helm checks, dashboard tests and kind end-to-end tests |
-| Statement coverage in that run | 95.0% excluding the HTTP test helper, 94.7% overall. The [coverage script](scripts/coverage-check.sh) enforces package and strict-function floors |
-| Mutation testing in that run | All 172 mutations detected across the selected packages and functions |
+| [Master verification at ba5f142](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49601005644) | Passed race tests, lint, dependency scan, Helm checks, dashboard tests and kind end-to-end tests |
+| Statement coverage in that run | Measured 95.1% excluding the HTTP test helper, 94.8% overall. The [coverage script](scripts/coverage-check.sh) enforces package and strict-function floors |
+| Mutation testing in that run | All 198 measured mutations detected across the selected packages and functions |
 | [Image workflow](.github/workflows/ci.yaml) | Eligible branch and tag pushes run a separate image job after verification, Helm and raw deployment tests and mutation tests. Check its result for publication and signing |
 
 ## Upcoming features
@@ -248,7 +253,7 @@ leader change does not lose it (ADR-003).
 Not built yet. Each will get a plan in [docs/plans/](docs/plans/) before work
 starts.
 
-1. **Incident correlation.** Group findings with one cause into one incident,
+1. **Group related incidents.** The deployment tracker already records recent rollouts. Group findings with one cause into one incident,
    for example a node under memory pressure and the pods failing on it, so one
    problem sends one alert and gets one fix.
 2. **OIDC sign-in for the dashboard.** Per-person sign-in instead of one

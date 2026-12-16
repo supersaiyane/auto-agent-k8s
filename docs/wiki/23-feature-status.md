@@ -2,13 +2,13 @@
 
 These entries describe the source in this checkout. Check the
 [chart and image revision](../GUIDE.md#45-upgrade-and-uninstall) and
-[remaining safety issues](../../tasks/ISSUES.md) before enabling fixes.
+[findings and fixes](../../tasks/ISSUES.md) before enabling fixes.
 
 ## Capabilities and prerequisites
 
 | Feature | Proof | Notes |
 |---------|-------|-------|
-| **Watcher overload** | Coalesced cache rescan on saturation. See `internal/kube/watch_queue.go` and `TestWatcherOverflowReconcilesLatestOnce`. | Live capacity validation pending |
+| **Watcher overload** | Coalesced cache rescan on saturation. See `internal/kube/watch_queue.go` and `TestWatcherOverflowReconcilesLatestOnce`. | [Synthetic status and failover results](../../tasks/STATUS.md#scale-validation). Application capacity depends on the workload. |
 | **Dry-run limits** | Per-agent cumulative simulation reads live reservations without spending them. See `internal/kube/simulation.go` and `TestSimulationMatchesLiveSequence`. | No shared simulated counters across nodes |
 | **Issue detectors** | Pod handlers in `internal/kube/watcher.go`; leader checks listed in `leaderChecks` (`cmd/auto-agent/run.go`); each audited and tested in `internal/kube/*_audit_test.go` (PLAN-002 phase 12); `TestEveryDetectorHasATest`, `TestEveryLeaderCheckHasATest` | Pod, node, workload, storage, network and security checks, each with its fix-ladder rung |
 | **Pod deletion (fix mode)** | `tryFixAction: SUCCESS` in agent logs | Deletes crashing pods, controller recreates them |
@@ -29,7 +29,7 @@ These entries describe the source in this checkout. Check the
 | **Network checks** (PLAN-002 phase 14) | `internal/kube/netprobe.go` (node probes), `netchecks.go` (leader); `netchecks_test.go` | Per-node DNS, Service and egress probes; sandbox/CNI failures; kube-proxy and CNI pods (when kube-system is watched); NetworkPolicy blocks; conntrack and CoreDNS (Prometheus); Ingress TLS secrets |
 | **Namespace selector** | `internal/httpapi/ui/app.js` (`fillNamespaces`, `inNs`); `make ui-test` | Filters every tab; never changes what the agent does |
 | **Audit log** | Actions logged to `audit.jsonl` | Persistent on hostPath volume |
-| **CRD controller** | Watches AutoRemediationPolicy resources; every field takes effect (ISS-037): restartStuckPods, scale min, max, step and allowHPAOverride, cooldown, maxActionsPerHour, requireApproval, slackChannel, ticketing. Dry-run reads shared hourly reservations. The terminal lists namespace policies. Shared limits await live validation (ISS-113, `internal/kube/budget.go`, `TestBudgetLastSlotAcrossAgents`). Code: `internal/kube/policycheck.go`, `scaler.go` (`scaleLimitsFor`), `handlers.go` (`postIncident`, `createTicket`). Tests: `TestPolicyRefusal_GateAndDryRun`, `TestEvaluateAndScale_PolicyStepMinAndHPAOverride`, `TestEvaluateAndScale_PolicyCooldown`, `TestPolicySlackChannelAndTicketing` | Policies loaded into in-memory cache |
+| **CRD controller** | Watches AutoRemediationPolicy resources; every field takes effect (ISS-037): restartStuckPods, scale min, max, step and allowHPAOverride, cooldown, maxActionsPerHour, requireApproval, slackChannel, ticketing. Dry-run reads shared hourly reservations. The terminal lists namespace policies. Shared limits passed live contention and upgrade tests (ISS-113, `internal/kube/budget.go`, `TestBudgetLastSlotAcrossAgents`). Code: `internal/kube/policycheck.go`, `scaler.go` (`scaleLimitsFor`), `handlers.go` (`postIncident`, `createTicket`). Tests: `TestPolicyRefusal_GateAndDryRun`, `TestEvaluateAndScale_PolicyStepMinAndHPAOverride`, `TestEvaluateAndScale_PolicyCooldown`, `TestPolicySlackChannelAndTicketing` | Policies loaded into in-memory cache |
 | **Admission webhook** | Validates limits, probes and blocked images over TLS; the chart provides the certificate (cert-manager or a Secret), the agent reloads it on renewal (ISS-032). Code: `internal/webhook/validator.go`, `charts/auto-agent/templates/webhook.yaml`. Tests: `TestValidate`, `TestStart_ServesAndReloadsCertificate`, `TestStart_FailsClosed`; `make e2e` denies a Deployment without limits | Set `webhook.enabled` |
 
 ## Added in PLAN-002 phase 10 (2026-10-08)

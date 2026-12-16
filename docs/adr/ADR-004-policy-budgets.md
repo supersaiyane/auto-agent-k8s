@@ -1,6 +1,6 @@
 # ADR-004: Reserve policy capacity before dispatch
 
-Implemented locally on 2026-12-15 for [ISS-113](../../tasks/ISSUES.md#open-work). Live validation pending.
+Validated on 2026-12-15 for [ISS-113](../../tasks/ISSUES.md#fixed) in [Helm E2E](../../tasks/STATUS.md#remote-verification).
 
 ## Decision
 
@@ -28,14 +28,15 @@ could permit a second change.
 
 All writers must use the same ledger, a current policy and synchronized
 clocks. The limit applies only to actions for which the gate has a matching
-policy. Missing or stale workload labels remain a separate concern (ISS-115).
+policy. Approval replay rechecks workload identity and labels (ISS-115).
 Deleting the ConfigMap or clearing its data loses history. Uninstall and
 reinstall can therefore reset the window. Avoid mixed versions in fix mode.
 
 A single object keeps the permissions narrow and makes each reservation
 a conditional write. Every capped attempt reads the ledger. Large ledgers
 and concurrent writers increase request size and conflicts. Measure these
-under [ISS-119](../../tasks/ISSUES.md#open-work) before scaling.
+with representative policy traffic before scaling. The watcher test
+exercises dry-run status updates and does not benchmark ledger writes.
 
 ## Validation
 
