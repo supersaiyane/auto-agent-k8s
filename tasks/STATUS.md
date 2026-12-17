@@ -230,6 +230,13 @@ runs alongside Helm and raw tests and is required for image publication.
 
 Local work resumed on 2026-12-16. The [project tracker](ISSUES.md#open-work) records
 the staging sequence, remaining safety tests and deferred development.
+STG-01 preflight on 2026-12-17 rendered the source chart locally with
+the example pilot namespace. The controller and watcher rendered in dry-run
+mode with an empty repair scope and ceiling, and node remediation disabled.
+The source chart used a tag. Verify the packaged chart, signed image digest,
+operator and target architecture before deployment. No staging cluster was
+changed.
+
 Resume with STG-01. The [post-release CI run](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49724783989)
 confirmed the first PLAN-008 scenarios and clean installation.
 

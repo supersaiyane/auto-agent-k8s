@@ -70,7 +70,7 @@ access or persistent rollout failure. Preserve evidence and restore the reviewed
 
 | ID | Priority | State | Next action | Completion evidence |
 | --- | --- | --- | --- | --- |
-| STG-01 | P0 | Pending | Select an isolated Linux AMD64 staging environment, representative workloads and test destinations. Verify the signature, digest and platform. | Record context, scope, approved operator, release revision and rollback procedure without secrets. |
+| STG-01 | P0 | Pending | Select an isolated Linux AMD64 staging environment, representative workloads and test destinations. Verify the signature, digest and platform. | 2026-12-17: Offline source chart render passed dry-run and empty repair scope checks. Signed package and staging target remain unverified. Record context, scope, approved operator, release revision and rollback procedure without secrets. |
 | STG-02 | P0 | Pending | After STG-01 install the pinned chart in dry-run with empty fix scope. Trigger a recoverable failure. | Both roles ready on the signed digest, API authentication enforced, correct preview, unchanged workload UID and spec, no unexpected writes. |
 | STG-03 | P0 | Pending | Observe leader failover, forbidden reads, API throttling, resource use and test alerts. | Save redacted logs and measurements. Compare findings against operator expectations and record discrepancies. |
 | STG-04 | P1 | Decision needed | Review the pilot and P0 test results before permitting a repair. | Record go or hold, scope and rollback criteria. If approved, demonstrate a supervised repair and recovery on a disposable workload. For PVC expansion, verify capacity and mounted filesystem growth with the staging storage driver. |
