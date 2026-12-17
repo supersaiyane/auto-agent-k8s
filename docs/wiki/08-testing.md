@@ -1,5 +1,30 @@
 # Testing Guide
 
+## Verify the installation guide
+
+From the repository root, run `make test-wiki-lab` for the offline checks.
+For the live test, use Bash, Make, Python 3.9 or later, Go, Docker, kind,
+kubectl and Helm. Allow access to the registries for the build, kind node
+and BusyBox images. Run the following in Bash so a failure reaches the shell.
+
+```bash
+set -o pipefail
+./run.sh 50 2>&1 | tee /tmp/auto-agent-wiki.log
+```
+
+The runner builds one local image and uses a separate kind cluster for
+each installation. It checks both agent roles, dry-run mode, a crash
+incident and a simulated deletion. The pod must keep its UID and spec.
+After teardown it checks the retained CRD and demo namespace. Helm also
+leaves the release namespace. The runner removes each lab before moving on.
+
+Look for all three lines, `PASS DOC-06 script`, `PASS DOC-06 manual` and
+`PASS DOC-06 helm`. If a step fails, review the first error and check
+`kind get clusters` for the printed lab name. If ownership is uncertain,
+leave the cluster alone. The chart comes from this checkout. Signed release
+validation and the [reader trial](20-contributing.md#first-time-reader-trial)
+are separate checks.
+
 ## Approval recovery
 
 Run `./run.sh 44` from the checkout with Docker, kind, kubectl, Make and Go.

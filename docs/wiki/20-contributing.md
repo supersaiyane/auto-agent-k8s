@@ -103,3 +103,23 @@ Add a YAML resource to `deployment/test-apps/chaos-full.yaml` that triggers the 
   unaided. Record confusing steps, expected and actual results and redacted
   evidence in [DOC-06](../../tasks/ISSUES.md#user-documentation). Correct
   issues and repeat the affected steps before signing off.
+
+## First-time reader trial
+
+Ask someone who has never installed Auto-Agent to start at
+[Choose an installation](02-quickstart.md), create a private lab,
+[preview a restart](08-testing.md#practice-a-failure-safely) in dry-run
+and clean up. Give them only the guide. Stop if the selected cluster is
+uncertain. If they need a hint, record where they got stuck and repeat
+the trial with a new reader after fixing the instructions.
+
+| Record | What to include |
+| --- | --- |
+| Setup | Date, revision, platform, installation path and confirmation of first use |
+| Observation | Incident reason, proposed action, audit result and whether pod UID and spec stayed the same |
+| Cleanup | Whether the disposable cluster disappeared and the previous context was restored |
+| Outcome | Passed unaided or stopped, exact heading and any confusing instruction |
+
+Share only the redacted observations. Omit tokens, kubeconfigs, full pod
+JSON and private cluster names. An automated pass cannot establish that
+the instructions are clear to a new reader.

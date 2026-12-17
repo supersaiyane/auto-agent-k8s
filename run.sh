@@ -100,6 +100,7 @@ menu() {
     row 47 kind 'Check notification outages and recovery locally.' make e2e-delivery
     row 48 kind 'Run upgrade, 30 minute soak and platform checks in parallel.' make e2e-parallel
     row 49 kind 'Repeat only the 30 minute isolated soak.' make e2e-soak
+    row 50 kind 'Verify wiki installs, dry-run evidence and cleanup.' make e2e-wiki
 }
 
 show_menu() {

@@ -7,6 +7,7 @@ chart. **Raw YAML** describes the individual Kubernetes objects.
 | Goal | Use | What to expect |
 | --- | --- | --- |
 | Run a disposable local check | From a source checkout run `./run.sh 4` (Helm) or `./run.sh 5` (raw). | A passing test removes its own cluster. No persistent dashboard. See [requirements and cleanup](../GUIDE.md#isolated-test-clusters). |
+| Check all three local install paths | Run [option 50](08-testing.md#verify-the-installation-guide) from a checkout. | Three disposable clusters, one at a time. Use the private lab below for hands-on practice. |
 | Explore the dashboard on your laptop | Create the private lab below, then use the deployment script. | A local image and a running agent you can inspect. |
 | Review every object before applying | Create the private lab, then follow the manual YAML sequence. | Same generated objects, manual image loading and credential creation. |
 | Pilot a signed release | Use the packaged Helm chart on isolated Linux AMD64 staging nodes. | A pinned image, upgrade history and an explicit rollback path. |

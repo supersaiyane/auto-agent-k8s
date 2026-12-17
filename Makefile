@@ -82,6 +82,14 @@ test-safety:
 	sh scripts/test-e2e-safety.sh
 	go test -race -count=1 -tags kindsafety -run '^TestSafety' ./internal/kube
 
+.PHONY: test-wiki-lab e2e-wiki
+test-wiki-lab: check-wiki
+	sh scripts/test-e2e-cluster.sh
+	python3 -B scripts/test_wiki_lab.py
+
+e2e-wiki: test-wiki-lab
+	sh scripts/wiki_runner.sh
+
 .PHONY: e2e-parallel test-parallel e2e-soak
 test-parallel:
 	sh scripts/test-e2e-cluster.sh
