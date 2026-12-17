@@ -60,6 +60,38 @@ Currently single-cluster. For multi-cluster:
 - Point all dashboards to a shared Prometheus/Grafana
 - Use separate namespaces/config per cluster
 
+## Local mixed workload
+
+Use option 52 on an idle host with Docker, kind, Helm, kubectl, Make,
+Go, Bash and Python 3.9 or newer. Run from the repository root. The
+runner builds the current checkout and uses a private kind cluster with
+an empty repair scope in dry-run mode. No staging credentials are needed.
+
+```bash
+set -o pipefail
+./run.sh 52 2>&1 | tee /tmp/auto-agent-workload.log
+```
+
+The modelled profile uses a three-replica Deployment, a two-replica
+StatefulSet, a Job and three crashing pods. Each probe fails twice
+before recovering on the same pod. The runner compares UID and spec,
+looks for matching watcher logs and checks that the Job and rollout finish.
+During a three-minute sampling window two clients race to update a
+disposable policy annotation. Conflicts must retry without losing writes.
+A separate budget race checks for one reservation and refused replay.
+
+The provisional local limits are a p95 queue delay upper bound of one
+second, zero missed probes, zero watcher overflows or rescan retries,
+zero HTTP 429 responses and no unresolved policy conflicts. Sampled
+working sets must stay below 512 MiB per controller and 384 MiB per
+watcher. The p95 is the first histogram bucket covering at least 95%
+of new observations since the baseline. A missing sample fails the test.
+
+Look for `PASS TEST-12 local workload and cluster cleanup`. Save the
+redacted output. A pass covers this local profile only. Confirm workload
+density, duration, integrations and thresholds with the staging operator
+before using the results for a rollout decision.
+
 ## Representative soak test
 
 Use an isolated dry-run cluster with an empty repair scope. Agree on workload

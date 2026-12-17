@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+**TEST-12 local profile** on 2026-12-17. Option 52 adds a direct watcher queue histogram, recoverable faults and concurrent policy writes. Watcher race tests, cluster isolation and offline evidence checks passed. Await the Docker run and agreement on the representative profile and limits.
+
 **Local batch** on 2026-12-17. Option 51 passed 16/16 suites in 1905 seconds on the host, including Chrome, mutation testing and all 10 reloader scenarios. Measured Go coverage was 95.1%. Logs confirm 15 disposable cluster removals.
 
 TEST-12 detected 60 incidents across 18,000 synthetic updates. Measured p95 detection latency was 8.96 ms. No HTTP 429 responses, watcher retries or overflows were observed. The reservation race had one winner and replay was refused. Direct queue delay and representative workload limits remain open.

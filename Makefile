@@ -187,3 +187,12 @@ e2e-reloader: test-reloader
 check-wiki:
 	python3 -B scripts/check-wiki.py
 	go test -count=1 -run '^Test(Docs_|EveryDetectorHasATest)' ./internal/httpapi ./internal/kube
+
+.PHONY: test-workload e2e-workload
+test-workload:
+	sh scripts/test-e2e-cluster.sh
+	go test -race -count=1 -run '^TestWatcher' ./internal/kube
+	python3 -B scripts/test_workload_lab.py
+
+e2e-workload: test-workload
+	sh scripts/wiki_runner.sh workload

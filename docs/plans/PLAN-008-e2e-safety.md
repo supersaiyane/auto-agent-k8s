@@ -169,6 +169,11 @@ The [combined local run](../wiki/08-testing.md#one-command-for-local-tests)
 starts TEST-12 alongside independent suites. Treat this as a regression
 check. Repeat the soak alone before comparing measurements to limits.
 
+Run [option 52](../wiki/14-scaling-production.md#local-mixed-workload)
+separately for TEST-12. It measures watcher queue residence during
+mixed workload activity and policy contention. Record the histogram
+bound separately from incident detection latency.
+
 ## TEST-14 runner budget and release checks
 
 Reviewed 2026-12-17. Recommend keeping additional runs manual before each

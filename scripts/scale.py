@@ -67,7 +67,8 @@ def watcher_metrics(name):
                 values = [x for x in r.read().decode().splitlines() if x.startswith("auto_agent_watcher_")]
             if len(values) < 2:
                 raise RuntimeError(f"missing watcher counters for {name}")
-            print(name, values)
+            print(name, [v for v in values if "_queue_seconds_" not in v])
+            return values
         finally:
             proc.terminate()
 

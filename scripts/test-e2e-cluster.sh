@@ -35,7 +35,7 @@ done
 chmod +x "$tmp"/*
 export PATH="$tmp:$PATH"
 errors=0
-for script in scripts/e2e-kind.sh scripts/e2e-raw.sh scripts/e2e-safety.sh scripts/e2e-reloader.sh scripts/e2e-recovery.sh scripts/e2e-parallel-cluster.sh scripts/e2e-wiki.sh; do
+for script in scripts/e2e-kind.sh scripts/e2e-raw.sh scripts/e2e-safety.sh scripts/e2e-reloader.sh scripts/e2e-recovery.sh scripts/e2e-parallel-cluster.sh scripts/e2e-wiki.sh scripts/e2e-workload.sh; do
   for scenario in collision unavailable failed-create downstream keep replaced; do
     : > "$TRACE"
     echo untouched > "$tmp/user-config"

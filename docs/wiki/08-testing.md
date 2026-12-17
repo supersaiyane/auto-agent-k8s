@@ -36,6 +36,9 @@ Parallel load can distort measurements. This batch does not replace
 pre-push lint and dependency checks, hosted CI, the staging pilot or
 an unaided reader trial. It does not publish images or push commits.
 
+For the separate [mixed workload check](14-scaling-production.md#local-mixed-workload),
+run `./run.sh 52` alone. It needs a quiet host for queue measurements.
+
 ## Verify the installation guide
 
 From the repository root, run `make test-wiki-lab` for the offline checks.

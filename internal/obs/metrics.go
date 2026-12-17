@@ -70,6 +70,11 @@ var (
 		[]string{"namespace"},
 	)
 
+	WatcherQueueSeconds = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "auto_agent_watcher_queue_seconds",
+		Help:    "Time from FIFO admission to dequeue, excluding rescan and handler time",
+		Buckets: []float64{0.00001, 0.0001, 0.001, 0.005, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 5},
+	})
 	WatcherOverflowTotal = prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "auto_agent_watcher_overflow_total", Help: "Pod updates deferred because the watcher queue reached its limit",
 	})
@@ -114,7 +119,7 @@ var (
 // all lists every collector; init registers them and a test checks their labels.
 func all() []prometheus.Collector {
 	return []prometheus.Collector{ActionsTotal, IncidentsTotal, DedupSkippedTotal, RateLimitedTotal, LLMRequestsTotal,
-		HandlerErrorsTotal, EvictionsBlockedTotal, WatcherOverflowTotal, WatcherRetriesTotal, EventsDroppedTotal, APIErrorsTotal, ScalingDecisionsTotal,
+		HandlerErrorsTotal, EvictionsBlockedTotal, WatcherQueueSeconds, WatcherOverflowTotal, WatcherRetriesTotal, EventsDroppedTotal, APIErrorsTotal, ScalingDecisionsTotal,
 		AnomaliesDetectedTotal, InfoGauge}
 }
 

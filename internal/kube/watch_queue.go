@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/tools/cache"
@@ -24,8 +25,37 @@ type watchQueue struct {
 	space       chan struct{}
 }
 
+// Client-go serializes FIFO access under its queue lock. A duplicate Touch
+// keeps the original timestamp. Requeue after Done starts a fresh interval.
+type timedFIFO struct {
+	workqueue.Queue[string]
+	entered map[string]time.Time
+	now     func() time.Time
+	observe func(float64)
+}
+
+func newTimedFIFO(now func() time.Time, observe func(float64)) *timedFIFO {
+	return &timedFIFO{Queue: workqueue.DefaultQueue[string](), entered: make(map[string]time.Time), now: now, observe: observe}
+}
+
+func (f *timedFIFO) Push(key string) {
+	f.entered[key] = f.now()
+	f.Queue.Push(key)
+}
+
+func (f *timedFIFO) Pop() string {
+	key := f.Queue.Pop()
+	elapsed := f.now().Sub(f.entered[key])
+	delete(f.entered, key)
+	f.observe(elapsed.Seconds())
+	return key
+}
+
 func newWatchQueue(pods, nodes cache.Store, limit int) *watchQueue {
-	return &watchQueue{keys: workqueue.NewTyped[string](), pods: pods, nodes: nodes, limit: limit, rescan: make(chan struct{}, 1), space: make(chan struct{}, 1)}
+	keys := workqueue.NewTypedWithConfig(workqueue.TypedQueueConfig[string]{
+		Queue: newTimedFIFO(time.Now, obs.WatcherQueueSeconds.Observe),
+	})
+	return &watchQueue{keys: keys, pods: pods, nodes: nodes, limit: limit, rescan: make(chan struct{}, 1), space: make(chan struct{}, 1)}
 }
 
 func (q *watchQueue) enqueuePod(key string) {
