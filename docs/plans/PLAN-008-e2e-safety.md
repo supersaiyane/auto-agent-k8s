@@ -67,14 +67,11 @@ Never point these fixtures at a shared environment. See [cluster ownership](../G
 
 ## Follow-up coverage
 
-Use existing [live tests](../../tasks/STATUS.md#remote-verification) for
-last-slot contention, approval replay, leadership changes, upgrades and
-teardown. Next, interrupt a live action during lease loss, change policy
-while approval is pending, and test API recovery without duplicate writes.
-Then cover rollback, HPA coexistence, circuit breaker recovery, reloads,
-PVC constraints, integration outages, redaction and release migration.
-Keep extended soak and Kubernetes and architecture compatibility runs
-separate from fast feedback. These follow-ups are proposed work.
+Local checks cover lease loss, policy changes, API recovery, rollback,
+HPA ownership, circuit breaker recovery, reloads, PVC constraints,
+integration outages, redaction and upgrade paths. See the
+[validation record](../../tasks/STATUS.md) for results. The scheduling
+decision and staging work are on hold.
 
 ## Evidence
 

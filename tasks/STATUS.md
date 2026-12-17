@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
+Updated 2026-12-17 for [v1.2.0](../docs/releases/v1.2.0.md). [Backlog and staging on hold](../README.md#upcoming-features). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
 **ISS-134** closed after the successful rerun on 2026-12-17. The first option 52 run recorded 36 policy writes and 18 conflict retries. It failed on pod comparison and the cluster was removed. The original check assumed the pod was bound at creation. The corrected runner checks the assigned node and rejects other changes. A regression covers replacement, reassignment and container edits.
 
@@ -58,7 +58,7 @@ found the masked synthetic detail in both live exports and local audit JSONL.
 Controller logs contained no marker. Terminal, ticket and notification
 checks used offline fixtures. Historical files were not rewritten or audited.
 
-The [review register](ISSUES.md) has 126 fixes and four decisions. No review
+The [review register](ISSUES.md) records fixes and decisions. No review
 findings remain open. Staging and CI evidence are tracked separately.
 
 ## Changes since v1.0.0
@@ -75,7 +75,7 @@ findings remain open. Staging and CI evidence are tracked separately.
 
 ### Verified release
 
-For v1.1.0, use [GitHub Releases](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.1.0)
+For v1.2.0, use [GitHub Releases](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.2.0)
 and the digest recorded in its `image.txt`. The prior [master run at acfa8b2](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714416865)
 passed verification, mutation tests, both E2E paths, image publication and
 fresh installation. The digest below belongs only to its earlier baseline.
@@ -228,7 +228,7 @@ runs alongside Helm and raw tests and is required for image publication.
 
 ## Remaining work
 
-Local work resumed on 2026-12-16. The [project tracker](ISSUES.md#open-work) records
+Backlog work is on hold as of 2026-12-17. The [project tracker](ISSUES.md#open-work) records
 the staging sequence, remaining safety tests and deferred development.
 STG-01 preflight on 2026-12-17 rendered the source chart locally with
 the example pilot namespace. The controller and watcher rendered in dry-run
@@ -237,7 +237,7 @@ The source chart used a tag. Verify the packaged chart, signed image digest,
 operator and target architecture before deployment. No staging cluster was
 changed.
 
-Resume with STG-01. The [post-release CI run](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49724783989)
+When staging resumes, start with STG-01. The [post-release CI run](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49724783989)
 confirmed the first PLAN-008 scenarios and clean installation.
 
 ## Historical implementation notes
@@ -433,7 +433,7 @@ Option 48 measured Kubernetes v1.35.0, linux/arm64, chart 1.1.0 and local image 
 
 | Target | Evidence | Limit |
 | --- | --- | --- |
-| Linux AMD64 | v1.1.0 release target. Local Go cross-build produced a static x86-64 executable. | Verify the signed image on the selected staging nodes. |
+| Linux AMD64 | v1.2.0 release target. Local Go cross-build produced a static x86-64 executable. | Verify the signed image on the selected staging nodes. |
 | Linux ARM64 | Native kind install and Helm test passed with a matching local image. The cross-build passed. | The signed release and full safety matrix still need validation. |
 | Kubernetes v1.35.0 | [PLAN-008](../docs/plans/PLAN-008-e2e-safety.md#evidence) records seven earlier kind cases. | The clean install used ARM64. Earlier safety runs did not record the architecture. |
 

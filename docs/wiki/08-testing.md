@@ -222,7 +222,7 @@ Use `fake.NewSimpleClientset` for K8s API mocking:
 Use a fresh [private lab](02-quickstart.md#private-lab) installed with the
 deployment script or manual YAML from the same checkout. Use the same
 Bash shell so the lab kubeconfig stays selected. This exercise targets
-v1.1.0 behavior. It creates a deliberately failing standalone pod in
+v1.2.0 behavior. It creates a deliberately failing standalone pod in
 `test1`. No Deployment will recreate it after deletion.
 
 ### Preview a restart

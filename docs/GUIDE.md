@@ -162,8 +162,8 @@ election, forbidden reads and cleanup. Look for `e2e: PASS` and
    reach port 8080. Add your ingress controller's namespace too if Slack
    callbacks come in through it.
 4. Select a verified image built from the same revision as your chart.
-   The source chart defaults to `1.1.0`. Prefer the
-   [release archive and verification steps](releases/v1.1.0.md)
+   The source chart defaults to `1.2.0`. Prefer the
+   [release archive and verification steps](releases/v1.2.0.md)
    for the signed digest. Check the platform before installing.
    Pin the registry digest in `image.digest`. It overrides `image.tag`.
    If the image job failed, do not assume `latest` contains this revision.

@@ -6,7 +6,7 @@ mode is `dry-run`, so you can see proposed repairs before enabling them.
 
 ## Your first incident
 
-This guide covers v1.1.0. Imagine your checkout service keeps crashing
+This guide covers v1.2.0. Imagine your checkout service keeps crashing
 after a release. A **pod** is the running copy of your application.
 A **Deployment** describes which version should run and how many copies
 Kubernetes should keep available. A **namespace** groups resources, so
@@ -51,7 +51,7 @@ checks. On lease loss, scheduled checks receive cancellation.
 ## Start here
 
 - **Try it** with a temporary cluster on your laptop. [Try a local kind cluster](../GUIDE.md#3-try-it-locally-in-10-minutes).
-- **Install it** using the [deployment choices](02-quickstart.md) and the [signed package checklist](../releases/v1.1.0.md).
+- **Install it** using the [deployment choices](02-quickstart.md) and the [signed package checklist](../releases/v1.2.0.md).
 - **Operate it** with the [dashboard](06-dashboard.md) and [incident runbooks](12-runbooks.md).
 - [Check chart and image compatibility](../GUIDE.md#45-upgrade-and-uninstall) before upgrading.
 - [Review open work](../../tasks/STATUS.md#remaining-work) before enabling unattended repairs.

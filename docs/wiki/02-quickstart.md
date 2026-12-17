@@ -1,6 +1,6 @@
 # Choose an installation
 
-For v1.1.0, choose one path per cluster. **kind** runs Kubernetes inside
+For v1.2.0, choose one path per cluster. **kind** runs Kubernetes inside
 Docker on your laptop. **Helm** installs a versioned package called a
 chart. **Raw YAML** describes the individual Kubernetes objects.
 
@@ -65,7 +65,7 @@ kubectl apply -f deployment/04-agent.yaml
 ## Staging with Helm
 
 Install Helm, GitHub CLI and cosign. Use an approved staging context.
-Follow [download and signature verification](../releases/v1.1.0.md#distribution)
+Follow [download and signature verification](../releases/v1.2.0.md#distribution)
 in an empty directory. Stay in that directory for the install. Set
 the shell variable `stage_context` to the approved name and select a pre-existing test namespace
 in a private values file. The example expects that namespace to be called
@@ -81,12 +81,12 @@ test ! -e stage-values.yaml
 token=$(openssl rand -hex 32)
 printf 'dashboard:\n  token: "%s"\nagent:\n  watchNamespaces: [pilot]\n  fixNamespaces: []\n  mode: dry-run\n  nodeRemediation: false\n' "$token" > stage-values.yaml
 unset token
-helm install auto-agent ./auto-agent-1.1.0.tgz --kube-context "$ctx" \
+helm install auto-agent ./auto-agent-1.2.0.tgz --kube-context "$ctx" \
   -n auto-agent --create-namespace -f stage-values.yaml --wait --timeout 5m
 ```
 
 Expect Helm status `deployed`. Compare both running image IDs with the
-verified digest and follow the [staging checks](../releases/v1.1.0.md#staging-checklist).
+verified digest and follow the [staging checks](../releases/v1.2.0.md#staging-checklist).
 
 ## Verify any installation
 

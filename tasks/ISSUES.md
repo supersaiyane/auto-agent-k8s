@@ -2,7 +2,7 @@
 
 [Resume here](#open-work) · [Staging](#staging-and-rollout) · [Tests](#safety-and-reliability-tests) · [Reloader](#reloader-e2e-tests) · [User documentation](#user-documentation) · [Development](#development-roadmap) · [Fixed](#fixed) · [Closed by decision](#closed-by-decision)
 
-**Local work resumed on 2026-12-16.** Keep commits local until the backlog is complete. Record live evidence separately from offline checks.
+**Backlog on hold from 2026-12-17.** Release publication is authorized separately. Existing statuses show where work stopped. See [Upcoming features](../README.md#upcoming-features) for scope and rollout limits.
 
 | Register | Measured from the rows below |
 | --- | --- |
@@ -56,7 +56,7 @@ separate decision.
 | --- | --- |
 | [v1.1.0](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.1.0) | [Release CI](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49717997631) published the signed image, pinned chart, checksums and SBOM. |
 | [PLAN-008 first scenarios](../docs/plans/PLAN-008-e2e-safety.md#evidence) | Local kind and [CI](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49724783989/job/153178072250) passed preview, refusal, scope, repair, RBAC and ledger faults. This work followed v1.1.0 at [031f442](https://github.com/supersaiyane/auto-agent-k8s/commit/031f442c556bd3b0b05509b5af407a6f82b1c328). |
-| [Load and recovery](STATUS.md#scale-validation) | Synthetic status traffic passed. Representative application density, integrations and in-flight repair recovery still need evidence. |
+| [Load and recovery](STATUS.md#scale-validation) | Synthetic status traffic passed. Local mixed load and in-flight recovery passed. Validate deployment-specific density and integrations in staging. |
 
 ### Findings awaiting verification
 
@@ -64,7 +64,7 @@ None as of 2026-12-17.
 
 ## Staging and rollout
 
-Follow the [staging checklist](../docs/releases/v1.1.0.md) and [upgrade guide](../docs/GUIDE.md#45-upgrade-and-uninstall).
+Follow the [staging checklist](../docs/releases/v1.2.0.md) and [upgrade guide](../docs/GUIDE.md#45-upgrade-and-uninstall).
 Stop on unexpected writes, missing findings, digest mismatch, unauthorized
 access or persistent rollout failure. Preserve evidence and restore the reviewed dry-run configuration.
 
@@ -88,7 +88,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-04 | P1 | Done | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. 2026-12-17: TestSafetyRollback passed under the race detector with a denied write, one local escalation, a blocked retry after the dedup window and an authorized rollback. Codex verified option 45 on kind v1.35.0. Revision 1 was restored with one ready, updated and available replica. |
 | TEST-05 | P1 | Done | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. 2026-12-17: Offline checks passed for both HPA directions and a reduced policy limit. All three checks passed with real Kubernetes objects and controlled CPU readings on kind. |
 | TEST-06 | P1 | Done | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. After two API conflicts the breaker blocked two attempts, including one after the conflict cleared. A second client observed the successful write after reset. |
-| TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The new e2e-reloader CI job awaits the planned push. |
+| TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The release workflow runs the dedicated e2e-reloader job. Review its result before closure. |
 | TEST-08 | P1 | Done | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. 2026-12-17: All 7 TestSafetyPVC cases passed offline, including revoking expansion after the proposal. Codex verified all 7 cases on bound claims in kind v1.35.0. Only the allowed request changed from 2Gi to 3Gi. All replays failed as expected. Physical capacity stayed at 2Gi. |
 | TEST-09 | P1 | Done | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. 2026-12-17: ISS-132 fixed. TestSafetyDelivery passed with separate local receivers and a Slack timeout. Codex verified option 47 on kind v1.35.0. Detection continued during outages. Repeated scans produced no duplicates. Each local receiver accepted one delivery for the new incident after recovery. |
 | TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |

@@ -1,6 +1,6 @@
 # Enable a feature on an installed cluster
 
-Use this guide for the v1.1.0 Helm chart on an isolated pilot. First
+Use this guide for the v1.2.0 Helm chart on an isolated pilot. First
 [choose a feature by symptom](23-feature-status.md#find-a-feature-by-symptom).
 Follow the row to the reference for each setting's exact value, default,
 valid range, effect and source. Start with a single change. Keep the
@@ -11,14 +11,14 @@ previous reviewed private values and verified chart available.
 Confirm the intended context, release and namespace. Set the shell variables
 in the same Bash session. Replace the example context with the staging
 context you already verified. Work in the private directory holding the
-[verified package](../releases/v1.1.0.md#distribution). These commands assume
+[verified package](../releases/v1.2.0.md#distribution). These commands assume
 an existing release named auto-agent, a pilot namespace and a complete
 private base values file. Never publish that file or rendered Secrets.
 
 ```bash
 set -eu
 ctx=reviewed-staging-context
-chart=./auto-agent-1.1.0.tgz
+chart=./auto-agent-1.2.0.tgz
 base=./stage-values.yaml
 test -r "$chart" && test -r "$base"
 kubectl --context "$ctx" get ns pilot

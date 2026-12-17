@@ -4,8 +4,8 @@ These entries describe the source in this checkout. Check the
 [chart and image revision](../GUIDE.md#45-upgrade-and-uninstall) and
 [findings and fixes](../../tasks/ISSUES.md) before enabling fixes.
 
-See the [v1.1.0 status table](../../README.md#implementation-status) and
-[staging criteria](../releases/v1.1.0.md). Incident grouping, OIDC and
+See the [v1.2.0 status table](../../README.md#implementation-status) and
+[staging criteria](../releases/v1.2.0.md). Incident grouping, OIDC and
 quota increases are [deferred](../plans/README.md#deferred-work).
 
 ## Find a feature by symptom
@@ -16,11 +16,10 @@ time. The [reason tables](04-detection.md) describe the signals. Use the
 [runbooks](12-runbooks.md) for investigation and [configuration reference](../CONFIGURATION.md)
 for defaults, ranges and restart requirements.
 
-**Release boundary.** The operational paths below target v1.1.0. The
-numbered menu and [standalone safety tests](../plans/PLAN-008-e2e-safety.md)
-require a newer source checkout. The new reloader tests and approval audit
-changes await live verification. [Incident grouping, personal login and
-automatic quota increases](../plans/README.md#deferred-work) are proposals.
+**Release boundary.** The numbered menu and standalone checks ship in the
+v1.2.0 source checkout. The reloader and approval audit checks passed
+locally. See the [release checks and held work](../../README.md#upcoming-features)
+before planning deployment.
 
 ### Diagnose an incident
 
