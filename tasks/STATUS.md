@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+**TEST-11** passed on 2026-12-17. Helm returned to the candidate after a v1.0.1 rollback. The shared ledger was restored from the isolated dry-run snapshot. Review GUIDE section 4.5 before any real rollback.
+
 **Parallel validation** on 2026-12-17 uses option 48. Each suite has a dedicated cluster, log and result. No scheduled jobs or publication enabled.
 
 **TEST-09** on 2026-12-17 uncovered ISS-132. The regression now verifies the Slack client result. Offline checks and option 47 passed on kind with local receivers. Detection continued through the outage. Alerts and tickets recovered while Slack timed out. Each receiver accepted the new incident once after recovery. External delivery and replay of missed messages were outside this test.

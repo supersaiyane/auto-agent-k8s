@@ -284,6 +284,8 @@ Confirm both images match the chosen digest. Check the effective mode and
 scope again. If either differs from the plan, keep repairs paused and
 inspect the ConfigMap, saved scope and release values.
 
+The 2026-12-17 kind test confirmed that rolling back to v1.0.1 can remove the shared budget ConfigMap. Back up reservations before rollback. After returning to a compatible version, verify the ledger against the backup before enabling repairs.
+
 If the new version cannot read the queue or ledger, keep repairs paused.
 Preserve the failed state for diagnosis. Deploy the last compatible chart
 and verified digest with dry-run enforced and node remediation disabled.
