@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.2.0](../docs/releases/v1.2.0.md). [Backlog and staging on hold](../README.md#upcoming-features). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+[PLAN-009](../docs/plans/PLAN-009-asrf.md) records ASRF as a deferred proposal after the v1.2.0 merge. Its research and validation criteria do not change the release, permissions or rollout hold.
+
 **ISS-134** closed after the successful rerun on 2026-12-17. The first option 52 run recorded 36 policy writes and 18 conflict retries. It failed on pod comparison and the cluster was removed. The original check assumed the pod was bound at creation. The corrected runner checks the assigned node and rejects other changes. A regression covers replacement, reassignment and container edits.
 
 **TEST-12 local profile** on 2026-12-17. Option 52 adds a direct watcher queue histogram, recoverable faults and concurrent policy writes. Watcher race tests, cluster isolation and offline evidence checks passed. The host run passed with 3/3 faults detected and recovered on unchanged pods. Measured 111 queue observations with a p95 upper bound of 0.1 ms. Policy version 1264 retained 36 writes after 18 conflict retries. One reservation won and replay was denied. No HTTP 429 responses, watcher overflows or rescan retries were observed. Sampled peak working sets were 13.54 MiB per controller and 12.91 MiB per watcher. The disposable cluster was removed. TEST-12 closed on 2026-12-17 after the project owner accepted the local profile and limits. Staging remains separate.

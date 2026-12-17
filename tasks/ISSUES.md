@@ -8,7 +8,7 @@
 | --- | --- |
 | Open review findings | 0 |
 | Resolved findings | 135 total, 131 fixed and 4 closed by decision |
-| Roadmap | 27 total, 17 done, 3 pending, 2 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 28 total, 17 done, 3 pending, 2 in progress, 2 awaiting decisions and 4 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -150,6 +150,7 @@ Development is deferred. Each plan documents decisions to make before coding.
 
 | ID | Priority | State | First decision | Completion criteria |
 | --- | --- | --- | --- | --- |
+| PLAN-009 | Unassigned | Deferred | [Autonomous Security & Resilience Framework](../docs/plans/PLAN-009-asrf.md). Proposed ASRF-01 through ASRF-18. Review scope, threat model and independent enforcement before implementation. | Demonstrate compatibility, bounded tasks, redacted decoy alerts, explicit authorization, recovery and rollback with and without AI. No release assigned. |
 | PLAN-005 | P1 | Deferred | [Incident grouping](../docs/plans/PLAN-005-incident-grouping.md). Define evidence, grouping window and split rules. | Coordinate related notifications without hiding unrelated failures or authorizing extra writes. |
 | PLAN-006 | P1 | Deferred | [OIDC sign-in](../docs/plans/PLAN-006-dashboard-oidc.md). Select issuer, claims, roles and token migration. | Verify per-person audit records, least privilege, session expiration and provider outages. |
 | PLAN-007 | P2 | Deferred | [Quota increases](../docs/plans/PLAN-007-quota-ceilings.md). Name a capacity owner, approvers and spending ceilings. | Enforce current limits, approvals and replay protection. Keep ISS-077 closed by decision and quota changes manual until an owner adopts a ceiling policy. |

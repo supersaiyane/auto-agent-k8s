@@ -5,7 +5,7 @@ These entries describe the source in this checkout. Check the
 [findings and fixes](../../tasks/ISSUES.md) before enabling fixes.
 
 See the [v1.2.0 status table](../../README.md#implementation-status) and
-[staging criteria](../releases/v1.2.0.md). Incident grouping, OIDC and
+[staging criteria](../releases/v1.2.0.md). ASRF, incident grouping, OIDC and
 quota increases are [deferred](../plans/README.md#deferred-work).
 
 ## Find a feature by symptom

@@ -25,6 +25,7 @@ Revisit each proposal with an owner before development.
 
 | Proposal | Decision needed before implementation |
 | --- | --- |
+| [PLAN-009](PLAN-009-asrf.md) | How can policy enforcement remain independent of the task worker while preserving existing permissions and behavior by default? |
 | [PLAN-005](PLAN-005-incident-grouping.md) | Which signals justify grouping and which must remain independent? |
 | [PLAN-006](PLAN-006-dashboard-oidc.md) | Which issuer, claims and groups grant each dashboard permission? |
 | [PLAN-007](PLAN-007-quota-ceilings.md) | Which namespaces, resources, budgets and named approvers may authorize increases? |

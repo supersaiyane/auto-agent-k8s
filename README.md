@@ -19,6 +19,11 @@ configuration change.
 workloads or nodes. It still maintains its leader lease and can write its
 own settings and approval records. The default fix scope is empty.
 
+**Proposed capability on hold.** [Autonomous Security & Resilience Framework
+(ASRF)](docs/plans/PLAN-009-asrf.md) would detect suspicious automation
+and stop tasks that stray from an authorized objective. See
+[Upcoming features](#upcoming-features) for scope and availability.
+
 ## Release v1.2.0
 
 Use the [release assets](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.2.0)
@@ -303,6 +308,7 @@ needed before work resumes.
 
 | Proposed feature | Available now | On hold |
 | --- | --- | --- |
+| [Autonomous Security & Resilience Framework (ASRF)](docs/plans/PLAN-009-asrf.md) | Scope checks, policy budgets, approval checks and audit records | Proposed independent supervision, task budgets, decoy alerts and reversible containment. AI assistance would be optional. No ASRF functionality ships in v1.2.0. |
 | [Incident grouping](docs/plans/PLAN-005-incident-grouping.md) | Deployment history and deduplication | Correlate related findings and coordinate notifications. |
 | [Dashboard OIDC](docs/plans/PLAN-006-dashboard-oidc.md) | Shared bearer token | Individual sign-in, permissions and attribution. |
 | [Quota increases](docs/plans/PLAN-007-quota-ceilings.md) | Guided quota advice | Automated changes with approved ceilings and ownership. |

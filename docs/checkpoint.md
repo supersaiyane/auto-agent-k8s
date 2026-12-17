@@ -85,6 +85,8 @@
 
 On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documentation) to the backlog. Start with the existing wiki and map features to instructions before filling gaps.
 
+[PLAN-009](plans/PLAN-009-asrf.md) tracks the proposed Autonomous Security & Resilience Framework. Development remains on hold.
+
 ## Next action
 
 Option 52 passed on 2026-12-17 with measured queue p95 at most 0.1 ms. TEST-12 closed with owner acceptance for the local profile. STG-01 needs a designated Linux AMD64 environment and operator. DOC-06 needs an unaided reader report.
