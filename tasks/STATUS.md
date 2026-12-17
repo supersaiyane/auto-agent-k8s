@@ -40,7 +40,7 @@ Option 50 local image ID `sha256:8272ccb59eaf3696dd2ea4d441c28a71f8af89c28cbd5dd
 
 **TEST-06** passed on kind on 2026-12-17. After two API conflicts the breaker blocked two attempts, including one after the conflict cleared. A second client observed the successful write after reset.
 
-[TEST-07](ISSUES.md#reloader-e2e-tests) 10/10 reloader cases passed across local kind runs through 2026-12-17. The e2e-reloader job must pass before image publication. Its first CI run is pending. All seven safety scenarios passed. The disposable clusters were removed.
+[TEST-07](ISSUES.md#reloader-e2e-tests) 10/10 reloader cases passed across local kind runs through 2026-12-17. The e2e-reloader job must pass before image publication. The [PR #26 reloader job](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/50013896521/job/154171548629) passed all cases. All seven safety scenarios passed. The disposable clusters were removed.
 
 [User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
 
@@ -72,6 +72,7 @@ findings remain open. Staging and CI evidence are tracked separately.
 | Same merge | Go 1.26.12, x/net v0.64.0 and digest-pinned builder. Image publication waits for mutation checks and uses the scanned build. | The [push workflow](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49545769920) passed. Match the chart to the deployed digest. |
 | [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25) on master | Shared policy reservations, guarded approvals, dry-run simulation, watcher retries and release validation | Upgrade all roles together in dry-run. Review queued approvals and allow the old policy window to expire. |
 | [v1.1.0](../docs/releases/v1.1.0.md) | Versioned release assets, OCI chart and staging checklist | Validate in dry-run. Review [deferred features](../docs/plans/README.md#deferred-work) separately. |
+| [v1.2.0](../docs/releases/v1.2.0.md) | [PR #26](https://github.com/supersaiyane/auto-agent-k8s/pull/26) merged with the full history. | Verify the release digest before a supervised pilot. |
 
 ## Validation
 

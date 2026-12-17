@@ -294,10 +294,11 @@ leader change does not lose it (ADR-003).
 | Feature | Status |
 | --- | --- |
 | `make verify` | Working; fails on any lint or govulncheck finding |
+| [v1.2.0 PR verification](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/50013896521) | Passed verification, Helm, raw YAML, safety, reloader and mutation jobs |
 | [Master verification at ba5f142](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49601005644) | Passed race tests, lint, dependency scan, Helm checks, dashboard tests and kind end-to-end tests |
 | Statement coverage in that run | Measured 95.1% excluding the HTTP test helper, 94.8% overall. The [coverage script](scripts/coverage-check.sh) enforces package and strict-function floors |
 | Mutation testing in that run | All 198 measured mutations detected across the selected packages and functions |
-| [Image workflow](.github/workflows/ci.yaml) | Eligible branch and tag pushes run a separate image job after verification, Helm, raw deployment, safety and mutation tests. Check its result for publication and signing |
+| [Image workflow](.github/workflows/ci.yaml) | Eligible branch and tag pushes run a separate image job after verification, Helm, raw deployment, safety, reloader and mutation tests. Check its result for publication and signing |
 
 ## Upcoming features
 
@@ -314,11 +315,12 @@ needed before work resumes.
 | [Quota increases](docs/plans/PLAN-007-quota-ceilings.md) | Guided quota advice | Automated changes with approved ceilings and ownership. |
 | [Recurring tests](docs/plans/PLAN-008-e2e-safety.md#test-14-runner-budget-and-release-checks) | Local commands and change-triggered CI | TEST-14 remains undecided. No nightly safety or weekly load timer is enabled. |
 
+The [reloader scenarios](tasks/ISSUES.md#reloader-e2e-tests) passed locally and in the [PR #26 reloader job](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/50013896521/job/154171548629).
+
 ### Validation and rollout on hold
 
 | Area | Verified locally | Still required |
 | --- | --- | --- |
-| [Reloader](tasks/ISSUES.md#reloader-e2e-tests) | ConfigMap and opt-in Secret scenarios passed. | Check the release CI result for TEST-07 before sign-off. |
 | [Documentation](docs/wiki/20-contributing.md#first-time-reader-trial) | Script, YAML and Helm walkthroughs passed on disposable clusters. | DOC-06 needs an unaided first-time reader report. |
 | [Staging](tasks/ISSUES.md#staging-and-rollout) | Local dry-run, fault recovery and mixed workload checks passed. | STG-01 through STG-03 need a designated AMD64 cluster, operator, signed digest, pilot and operational evidence. |
 | Supervised repair | Fix paths tested on disposable fixtures. | STG-04 needs explicit approval, rollback criteria and storage driver validation. |
