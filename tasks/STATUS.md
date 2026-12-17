@@ -2,13 +2,15 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
-**ISS-134** on 2026-12-17. The first option 52 run recorded 36 policy writes and 18 conflict retries. It failed on pod comparison and the cluster was removed. The original check assumed the pod was bound at creation. The corrected runner checks the assigned node and rejects other changes. A regression covers replacement, reassignment and container edits.
+**ISS-134** closed after the successful rerun on 2026-12-17. The first option 52 run recorded 36 policy writes and 18 conflict retries. It failed on pod comparison and the cluster was removed. The original check assumed the pod was bound at creation. The corrected runner checks the assigned node and rejects other changes. A regression covers replacement, reassignment and container edits.
 
-**TEST-12 local profile** on 2026-12-17. Option 52 adds a direct watcher queue histogram, recoverable faults and concurrent policy writes. Watcher race tests, cluster isolation and offline evidence checks passed. Await the Docker run and agreement on the representative profile and limits.
+**TEST-12 local profile** on 2026-12-17. Option 52 adds a direct watcher queue histogram, recoverable faults and concurrent policy writes. Watcher race tests, cluster isolation and offline evidence checks passed. The host run passed with 3/3 faults detected and recovered on unchanged pods. Measured 111 queue observations with a p95 upper bound of 0.1 ms. Policy version 1264 retained 36 writes after 18 conflict retries. One reservation won and replay was denied. No HTTP 429 responses, watcher overflows or rescan retries were observed. Sampled peak working sets were 13.54 MiB per controller and 12.91 MiB per watcher. The disposable cluster was removed. The local profile and limits remain provisional.
+
+Option 52 log `/tmp/auto-agent-workload-v2.log` SHA-256 `d4ef3c5607872f52195b8385944c428d92af00cfb189a417d311095982fce542`.
 
 **Local batch** on 2026-12-17. Option 51 passed 16/16 suites in 1905 seconds on the host, including Chrome, mutation testing and all 10 reloader scenarios. Measured Go coverage was 95.1%. Logs confirm 15 disposable cluster removals.
 
-TEST-12 detected 60 incidents across 18,000 synthetic updates. Measured p95 detection latency was 8.96 ms. No HTTP 429 responses, watcher retries or overflows were observed. The reservation race had one winner and replay was refused. Direct queue delay and representative workload limits remain open.
+TEST-12 detected 60 incidents across 18,000 synthetic updates. Measured p95 detection latency was 8.96 ms. No HTTP 429 responses, watcher retries or overflows were observed. The reservation race had one winner and replay was refused. See option 52 for queue measurements.
 
 Summary `/tmp/auto-agent-all-1i2v547u/summary.txt` SHA-256 `8dbbe3e6d416f5ef3582e52111e08a3ce95a4e11bb5a25217a18794178b4e6ca`. Detailed soak log SHA-256 `0e039d68b784d33b1edbc1bf5d2090b270f02177677303cdc8d6cf18b17024b7`.
 
@@ -18,7 +20,7 @@ Summary `/tmp/auto-agent-all-1i2v547u/summary.txt` SHA-256 `8dbbe3e6d416f5ef3582
 
 Option 50 local image ID `sha256:8272ccb59eaf3696dd2ea4d441c28a71f8af89c28cbd5dddc006a1b6ad757fa6`. Log `/tmp/auto-agent-wiki.log` SHA-256 `c0e0f10dd4ac4c6ac0affb263e0b1cb084cbba8a38fe0dd1624393beded035fa`.
 
-**TEST-12** on 2026-12-17 missed load-56. The ledger race and controller and watcher recovery passed. The API reported no HTTP 429 responses. Resource sampling had long gaps. The cause of the missed finding remains unconfirmed. All 9 offline runner tests passed after ISS-133 changes. Option 49 passed on 2026-12-17. The synthetic run detected 60/60 incidents across 18,000 updates in 1799.9 seconds. Measured p95 detection latency was 9.08 ms. Controller and watcher recovery took 15.00 and 15.01 seconds. Sampled peak memory per controller and watcher was 27.37 and 18.92 MiB. No HTTP 429 responses, watcher overflows or retries were observed. The shared budget race had one winner and replay was refused. The cluster was removed. Direct queue delay remains unmeasured. Validate representative workloads against agreed limits before closing TEST-12.
+**TEST-12** on 2026-12-17 missed load-56. The ledger race and controller and watcher recovery passed. The API reported no HTTP 429 responses. Resource sampling had long gaps. The cause of the missed finding remains unconfirmed. All 9 offline runner tests passed after ISS-133 changes. Option 49 passed on 2026-12-17. The synthetic run detected 60/60 incidents across 18,000 updates in 1799.9 seconds. Measured p95 detection latency was 9.08 ms. Controller and watcher recovery took 15.00 and 15.01 seconds. Sampled peak memory per controller and watcher was 27.37 and 18.92 MiB. No HTTP 429 responses, watcher overflows or retries were observed. The shared budget race had one winner and replay was refused. The cluster was removed. This earlier run measured end-to-end detection only.
 
 **TEST-11** passed on 2026-12-17. Helm returned to the candidate after a v1.0.1 rollback. The shared ledger was restored from the isolated dry-run snapshot. Review GUIDE section 4.5 before any real rollback.
 

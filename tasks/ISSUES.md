@@ -6,19 +6,15 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 1 |
-| Resolved findings | 133 total, 129 fixed and 4 closed by decision |
+| Open review findings | 0 |
+| Resolved findings | 134 total, 130 fixed and 4 closed by decision |
 | Roadmap | 27 total, 16 done, 3 pending, 3 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
 
-| ID | Severity and resolution | Finding | Evidence | Plan task |
-| --- | --- | --- | --- | --- |
-| ISS-134 | P2 (VERIFYING 2026-12-17) | Option 52 compared unbound creation specs to scheduled pods. | The first run failed the comparison. The corrected test checks UID and every spec field with the expected node binding before and after load. Offline regression passed. Await live replay. | TEST-12 |
-
-**2026-12-17 [option 51](../docs/wiki/08-testing.md#one-command-for-local-tests).** Verified 16/16 local suites passed in 1905 seconds. The dashboard passed on the host. All 10 reloader scenarios and 60 synthetic findings passed. See STATUS for evidence. TEST-07 awaits CI. TEST-12 still needs representative load, agreed limits and direct queue measurement. The reader trial and staging remain open.
+**2026-12-17 [option 51](../docs/wiki/08-testing.md#one-command-for-local-tests).** Verified 16/16 local suites passed in 1905 seconds. The dashboard passed on the host. All 10 reloader scenarios and 60 synthetic findings passed. See STATUS for evidence. TEST-07 awaits CI. See option 52 in TEST-12 for direct queue measurements. The reader trial and staging remain open.
 
 **2026-12-17 option 49.** Isolated soak passed. See STATUS for measurements. Log `/tmp/auto-agent-parallel-babq70tv/TEST-12.log` SHA-256 `27049925b1cd928356ab2fe85ef5aefe4556a5b9e11acafbbc1526310f604514`.
 
@@ -97,7 +93,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-09 | P1 | Done | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. 2026-12-17: ISS-132 fixed. TestSafetyDelivery passed with separate local receivers and a Slack timeout. Codex verified option 47 on kind v1.35.0. Detection continued during outages. Repeated scans produced no duplicates. Each local receiver accepted one delivery for the new incident after recovery. |
 | TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |
 | TEST-11 | P1 | Done | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-17: Codex verified option 48. The v1.0.1 upgrade, rollback and return preserved the scope, credentials and pending queue. The candidate refused a legacy approval. The pre-ledger rollback required snapshot recovery. |
-| TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Option 48 passed the reservation race but missed load-56. ISS-133 closed. Codex verified option 49 on 2026-12-17 with 60/60 detections including load-56. [Option 52](../docs/wiki/14-scaling-production.md#local-mixed-workload) adds mixed workload checks and direct queue timing. Offline tests passed. Await a live result, representative profile and agreed limits. |
+| TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Option 48 passed the reservation race but missed load-56. ISS-133 closed. Codex verified option 49 on 2026-12-17 with 60/60 detections including load-56. [Option 52](../docs/wiki/14-scaling-production.md#local-mixed-workload) adds mixed workload checks and direct queue timing. Option 52 passed locally on 2026-12-17. Measured 111 queue samples with p95 at most 0.1 ms, 3/3 detected and recovered probes, 36 writes and 18 successful conflict retries. Confirm the staging profile and limits before closure. |
 | TEST-13 | P2 | Done | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. 2026-12-17: Codex verified option 48. Published the tested matrix in STATUS. Kubernetes v1.35.0 on linux/arm64 passed a local image install and Helm test. Both Linux cross-builds passed. No signed release or native AMD64 claim. |
 | TEST-14 | P2 | Decision needed | Review cost and runtime for nightly failure tests and weekly load checks. | 2026-12-17: [Budget review](../docs/plans/PLAN-008-e2e-safety.md#test-14-runner-budget-and-release-checks) complete. Modelled extra minutes per 28 days are 0 manual, 200 weekly or 1040 nightly plus weekly. Recommend manual options 6 and 49 before release. Await cadence decision. No timer enabled. |
 
@@ -180,6 +176,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-134 | P2 (FIXED 2026-12-17) | Option 52 compared unbound creation specs to scheduled pods. | The first run failed the comparison. The corrected test checks UID and every spec field with the expected node binding before and after load. Offline regression passed. Option 52 verified 3/3 original UIDs and expected specs after recovery, then removed the cluster. | TEST-12 |
 | ISS-127 | P1 (FIXED 2026-12-17) | Event history and audit details exposed synthetic credentials. | Option 43 verified masked new audit records, controller history and dashboard exports, and checked controller logs. Historical files and raw forensic bundles remain sensitive. | TEST-10 |
 | ISS-126 | P1 (FIXED 2026-12-17) | The scaler could act on stale ownership or limits after a slow metrics call. | Option 43 on kind verified blocked audits and unchanged Deployments for HPA scale-up, scale-down and a lowered policy ceiling. HPA creation and Deployment patching remain separate operations. | TEST-05 |
 | ISS-133 | P2 (FIXED 2026-12-17) | Recent logs alone could miss evidence after long gaps. | Regression tests for clock drift and log reconciliation passed. Option 49 found all injected incidents without a log rescan. | TEST-12 |
