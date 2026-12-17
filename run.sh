@@ -98,6 +98,7 @@ menu() {
     row 45 kind 'Check failed rollout escalation and recovery.' make e2e-rollback
     row 46 kind 'Check PVC expansion approvals and refusals.' make e2e-pvc
     row 47 kind 'Check notification outages and recovery locally.' make e2e-delivery
+    row 48 kind 'Run upgrade, 30 minute soak and platform checks in parallel.' make e2e-parallel
 }
 
 show_menu() {

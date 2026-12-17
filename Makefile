@@ -82,6 +82,14 @@ test-safety:
 	sh scripts/test-e2e-safety.sh
 	go test -race -count=1 -tags kindsafety -run '^TestSafety' ./internal/kube
 
+.PHONY: e2e-parallel test-parallel
+test-parallel:
+	sh scripts/test-e2e-cluster.sh
+	python3 -B scripts/test_parallel.py
+
+e2e-parallel: test-parallel
+	python3 -Bu scripts/e2e_parallel.py
+
 .PHONY: e2e-recovery e2e-rollback e2e-pvc e2e-delivery
 e2e-delivery: test-safety
 	sh scripts/e2e-recovery.sh delivery

@@ -2,6 +2,7 @@
 import concurrent.futures
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -9,6 +10,10 @@ from datetime import datetime
 import time
 import urllib.request
 
+PORT = int(os.environ.get("SCALE_PROXY_PORT", "18085"))
+CLUSTER = os.environ.get("SCALE_CLUSTER", "agent-scale")
+if not 1 <= PORT <= 65535 or not re.fullmatch(r"agent-scale(-[a-f0-9]{10})?", CLUSTER):
+    raise SystemExit("invalid scale cluster or proxy port")
 AGENT = "/api/v1/namespaces/auto-agent/pods"
 PODS = "/api/v1/namespaces/scale-test/pods"
 LEASE = "/apis/coordination.k8s.io/v1/namespaces/auto-agent/leases/auto-agent-leader"
@@ -28,7 +33,7 @@ def patch():
 def api(path, method="GET", body=None, raw=False):
     data = json.dumps(body).encode() if body is not None else None
     mime = "application/merge-patch+json" if method == "PATCH" else "application/json"
-    req = urllib.request.Request("http://127.0.0.1:18085" + path, data,
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}" + path, data,
                                  {"Content-Type": mime}, method=method)
     with urllib.request.urlopen(req, timeout=10) as r:
         return r.read().decode() if raw else json.load(r)
@@ -76,6 +81,12 @@ def api_counts():
             for field in ("", 'code="429"')]
 
 
+def log_time(stamp):
+    # Python 3.9 needs exactly six fractional digits for RFC3339 microseconds.
+    seconds, _, fraction = stamp.rstrip("Z").partition(".")
+    return datetime.fromisoformat(seconds + "." + (fraction + "000000")[:6] + "+00:00").timestamp()
+
+
 def measure():
     leader = api(LEASE)["spec"]["holderIdentity"]
     ready = agents()
@@ -120,7 +131,7 @@ def measure():
             if pod["metadata"]["labels"]["app"] == "auto-agent":
                 logs = api(f"{AGENT}/{n}/log?container=agent&timestamps=true&sinceSeconds=90", raw=True)
                 for stamp, key in re.findall(r"(?m)^(\S+) .*CrashLoopBackOff detected on scale-test/(load-\d+) ", logs):
-                    found.setdefault(key, datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
+                    found.setdefault(key, log_time(stamp))
         if tick % 600 == 0 and not restart:
             for host in hosts:
                 stats = api(f"/api/v1/nodes/{host}/proxy/stats/summary")
@@ -152,7 +163,7 @@ if __name__ == "__main__":
         patch()
         sys.exit()
     hosts = sorted(p["metadata"]["name"] for p in api("/api/v1/nodes")["items"])
-    if hosts != ["agent-scale-control-plane", "agent-scale-worker"]:
+    if hosts != [CLUSTER + "-control-plane", CLUSTER + "-worker"]:
         raise SystemExit("requires the dedicated agent-scale cluster")
     api("/api/v1/namespaces", "POST", dict(apiVersion="v1", kind="Namespace", metadata=dict(name="scale-test")))
     for host in hosts:

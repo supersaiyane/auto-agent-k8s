@@ -153,3 +153,22 @@ the request methods, paths, workload names and successful response counts.
 Repeat scans inside the deduplication window. Fail on extra requests, a
 missing incident, a successful Slack call during the outage or a failed
 Slack call after recovery. Keep all receiver traffic on loopback.
+
+## Parallel validation and scheduling
+
+Option 48 isolates the three local suites. TEST-11 uses a synthetic legacy
+queue in dry-run mode. The v1.0.1 tag predates the shared ledger. The
+runner compares the saved scope, credential values and pending queue
+across transitions and reports whether it had to restore reservations.
+TEST-12 uses the existing two-node synthetic profile. Repeat it alone
+when performance is in doubt. Detection latency includes processing
+outside the watcher queue. TEST-13 reports the native Kubernetes version,
+architecture and local image ID separately from executable cross-builds.
+
+TEST-14 remains a decision. Proposed cadence is a nightly safety run
+and a weekly isolated scale run. The existing scale workflow allows
+50 minutes per run. Budget from observed runtimes before scheduling.
+Proposed owner is the release maintainer. Keep redacted results for
+14 days and notify the owner on failure or missing results. The alternative
+is to keep manual runs before each release. No schedule, notifications
+or recurring cost are enabled by the local runner.

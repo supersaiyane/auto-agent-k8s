@@ -42,7 +42,7 @@ NAMES
 	KUBECONFIG="$test_dir/config"
 	export KUBECONFIG
 	log "creating kind cluster $CLUSTER"
-	kind create cluster --name "$CLUSTER" --wait 120s || fail "kind creation failed, skipping deletion"
+	kind create cluster --name "$CLUSTER" --wait 120s "$@" || fail "kind creation failed, skipping deletion"
 	created=yes
 	original_ca=$(cluster_ca "$KUBECONFIG")
 	[ -n "$original_ca" ] || fail "missing test cluster CA"

@@ -242,3 +242,29 @@ Run `./run.sh --list` to inspect the current menu. **Local** checks like
 need Docker. **Docker** builds an image. **Cluster** operations use the
 current Kubernetes context and can change or delete resources. Avoid those
 options for this exercise. **Publish** sends an image to a registry.
+
+## Parallel validation
+
+Run `./run.sh 48` from a source checkout with Git tag v1.0.1, Docker,
+kind, kubectl, Helm, Python 3.9 or newer and Go. Allow enough resources
+for four kind nodes. The runner builds one shared candidate image and
+runs three suites concurrently in separate disposable clusters. The soak
+alone takes about 30 minutes. Keep the machine awake and on power.
+
+The runner prints a private directory under /tmp. Each suite writes a
+separate log. Check summary.txt for results and resources.log for CPU
+and memory samples. A failed suite leaves its siblings running. A
+missing completion marker or cleanup error fails the suite. The runner
+removes its clusters after the checks. Keep the logs for review.
+
+To repeat just one suite, use the matching command from the checkout.
+
+| Suite | Command | Evidence |
+| --- | --- | --- |
+| TEST-11 | `python3 -Bu scripts/e2e_parallel.py 11` | Helm upgrade, rollback, pending approvals, stale refusal and policy ledger recovery |
+| TEST-12 | `python3 -Bu scripts/e2e_parallel.py 12` | Synthetic watcher load, failure recovery, reservation race and resource use |
+| TEST-13 | `python3 -Bu scripts/e2e_parallel.py 13` | Clean install on the native node platform and Linux cross-builds |
+
+Use `make test-parallel` to check the runner without Docker. A native
+install verifies only the platform and image in that run. Repeat on
+other target nodes before adding them to the compatibility matrix.

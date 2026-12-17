@@ -14,6 +14,8 @@ Historical findings retain their original evidence. Future work is counted separ
 
 ## Open work
 
+**2026-12-17 option 48.** 7 offline runner tests passed. The live suites used separate kind clusters. Evidence follows in the test rows.
+
 **2026-12-17 option 47.** TEST-09 passed. The runner removed the disposable cluster. Log `/tmp/auto-agent-delivery.log` SHA-256 `5f1b868bde92be7e1309b16adef31771ec240085a6468a8352e08ef762640ede`.
 
 **2026-12-17 option 46.** TEST-08 passed. The disposable cluster was removed. Log `/tmp/auto-agent-pvc-v2.log` SHA-256 `fec0dba2e526f223c2924b14254aa0fa098d1f0a9b0d26cb18acffee8aa97316`.
@@ -79,9 +81,9 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-09 | P1 | Done | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. 2026-12-17: ISS-132 fixed. TestSafetyDelivery passed with separate local receivers and a Slack timeout. Codex verified option 47 on kind v1.35.0. Detection continued during outages. Repeated scans produced no duplicates. Each local receiver accepted one delivery for the new incident after recovery. |
 | TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |
 | TEST-11 | P1 | In progress | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-16: Local restart, corrupt store and stale identity race tests passed. See GUIDE section 4.5 for recovery. Live version transitions and ledger continuity remain open. |
-| TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Representative load and agreed limits are pending. |
+| TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Option 48 adds a synthetic load run with a concurrent reservation race. Representative load and agreed limits remain pending. |
 | TEST-13 | P2 | In progress | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. 2026-12-16: See STATUS platform evidence for both Linux cross-builds and the prior Kubernetes run. Clean installs and image platform verification are pending. |
-| TEST-14 | P2 | Decision needed | Review cost and runtime for nightly failure tests and weekly load checks. | Record cadence, owner, evidence retention and alerts or retain manual execution. |
+| TEST-14 | P2 | Decision needed | Review cost and runtime for nightly failure tests and weekly load checks. | Record cadence, owner, evidence retention and alerts or retain manual execution. See PLAN-008 for the scheduling proposal. No schedule enabled. |
 
 ### Reloader E2E tests
 
