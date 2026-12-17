@@ -6,13 +6,15 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 1 |
-| Resolved findings | 132 total, 128 fixed and 4 closed by decision |
+| Open review findings | 0 |
+| Resolved findings | 133 total, 129 fixed and 4 closed by decision |
 | Roadmap | 27 total, 16 done, 3 pending, 3 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
+
+**2026-12-17 option 49.** Isolated soak passed. See STATUS for measurements. Log `/tmp/auto-agent-parallel-babq70tv/TEST-12.log` SHA-256 `27049925b1cd928356ab2fe85ef5aefe4556a5b9e11acafbbc1526310f604514`.
 
 **Option 48 evidence** from `/tmp/auto-agent-parallel-tqi8ok8l` on 2026-12-17. All clusters were deleted.
 
@@ -56,9 +58,7 @@ separate decision.
 
 ### Findings awaiting verification
 
-| ID | Priority and status | Finding | Acceptance |
-| --- | --- | --- | --- |
-| ISS-133 | P2 VERIFYING 2026-12-17 | The first soak checked only recent logs and missed wall time gaps. Regression checks for log reconciliation and clock drift now pass. | Check full logs for gaps, reject interrupted load and repeat TEST-12. |
+None as of 2026-12-17.
 
 ## Staging and rollout
 
@@ -91,7 +91,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-09 | P1 | Done | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. 2026-12-17: ISS-132 fixed. TestSafetyDelivery passed with separate local receivers and a Slack timeout. Codex verified option 47 on kind v1.35.0. Detection continued during outages. Repeated scans produced no duplicates. Each local receiver accepted one delivery for the new incident after recovery. |
 | TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |
 | TEST-11 | P1 | Done | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-17: Codex verified option 48. The v1.0.1 upgrade, rollback and return preserved the scope, credentials and pending queue. The candidate refused a legacy approval. The pre-ledger rollback required snapshot recovery. |
-| TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Option 48 passed the reservation race but missed load-56. ISS-133 tracks gaps in log collection and timing. Repeat TEST-12 alone with option 49. Representative load and agreed limits remain pending. |
+| TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Option 48 passed the reservation race but missed load-56. ISS-133 closed. Codex verified option 49 on 2026-12-17 with 60/60 detections including load-56. Representative load, agreed limits and direct queue delay remain pending. |
 | TEST-13 | P2 | Done | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. 2026-12-17: Codex verified option 48. Published the tested matrix in STATUS. Kubernetes v1.35.0 on linux/arm64 passed a local image install and Helm test. Both Linux cross-builds passed. No signed release or native AMD64 claim. |
 | TEST-14 | P2 | Decision needed | Review cost and runtime for nightly failure tests and weekly load checks. | Record cadence, owner, evidence retention and alerts or retain manual execution. See PLAN-008 for the scheduling proposal. No schedule enabled. |
 
@@ -176,6 +176,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 | --- | --- | --- | --- | --- |
 | ISS-127 | P1 (FIXED 2026-12-17) | Event history and audit details exposed synthetic credentials. | Option 43 verified masked new audit records, controller history and dashboard exports, and checked controller logs. Historical files and raw forensic bundles remain sensitive. | TEST-10 |
 | ISS-126 | P1 (FIXED 2026-12-17) | The scaler could act on stale ownership or limits after a slow metrics call. | Option 43 on kind verified blocked audits and unchanged Deployments for HPA scale-up, scale-down and a lowered policy ceiling. HPA creation and Deployment patching remain separate operations. | TEST-05 |
+| ISS-133 | P2 (FIXED 2026-12-17) | Recent logs alone could miss evidence after long gaps. | Regression tests for clock drift and log reconciliation passed. Option 49 found all injected incidents without a log rescan. | TEST-12 |
 | ISS-132 | P1 (FIXED 2026-12-17) | The Slack fixture returned HTTP 201 and counted the attempted POST as successful even though the client requires 200. | TestDeliveryOutageAndRecovery now checks client errors and an HTTP 200 response. TestSafetyDelivery checks timeout and successful recovery. Both passed under the race detector. | TEST-09 |
 | ISS-131 | P0 (FIXED 2026-12-17) | HTTP approvals could reach the queue on a standby after routing. | TestApprovalsAdapter reproduced the stale request. It now returns a conflict. TestExpiredTermLeavesApprovalPending verified the successor can claim the repair. Both passed under the race detector. | TEST-01 |
 | ISS-130 | P1 (FIXED 2026-12-17) | Shell assignment reused an already decided approval ID. | Explicit arguments in 60c9bab passed the signed request regression and full Helm run. One original Job, refused replay and stored approver confirmed after failover. | TEST-02 |
