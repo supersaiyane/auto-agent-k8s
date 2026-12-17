@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+**Local batch** on 2026-12-17. Option 51 combines 16 suites with a default limit of three concurrent jobs. The local test group passed with measured Go coverage of 95.1%. The dashboard check could not start Chrome. Docker access is required for the combined run.
+
 **TEST-14** on 2026-12-17 has a [runtime and cost review](../docs/plans/PLAN-008-e2e-safety.md#test-14-runner-budget-and-release-checks). Additional runs remain manual pending a decision. Existing CI triggers are unchanged.
 
 **DOC-06** on 2026-12-17 passed offline checks and 3/3 live installation paths on Kubernetes v1.35.0 ARM64. Script, manual YAML and local Helm each reported both roles ready in dry-run, CrashLoopBackOff and a simulated deletion with unchanged pod UID and spec. All disposable clusters were removed. Helm uninstall left the namespace, leader Lease and CRD until cluster deletion. The unaided first-time reader trial remains open.

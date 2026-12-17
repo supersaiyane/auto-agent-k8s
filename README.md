@@ -139,6 +139,7 @@ token the API returns 503. Keep node remediation disabled during the pilot.
 
 Run [`./run.sh`](run.sh) from the repository root to choose a task by number.
 Use `./run.sh --list` to browse or `./run.sh 1` for safety checks without Docker.
+Run [all local automated tests](docs/wiki/08-testing.md#one-command-for-local-tests) with `./run.sh 51`. It runs independent suites in parallel and saves a log for each.
 Use `./run.sh 41` for [offline reloader tests](docs/wiki/08-testing.md#reloader-checks) or `./run.sh 42` for the disposable kind suite. Choose `0` to quit. Cluster actions ask you to type the current Kubernetes context.
 
 **Run local E2E before pushing** when Docker Desktop is reachable.

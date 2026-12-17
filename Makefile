@@ -72,8 +72,17 @@ verify-full: verify
 ui-test:
 	go test -tags browser -count=1 -run TestDashboardInBrowser ./internal/httpapi/
 
-e2e: ui-test
+.PHONY: test-approval-runner test-all-local test-local-all
+test-approval-runner:
 	python3 -B scripts/test_approval_runner.py
+
+test-all-local:
+	python3 -B scripts/test_all_local.py
+
+test-local-all:
+	python3 -Bu scripts/all_local.py
+
+e2e: ui-test test-approval-runner
 	sh scripts/e2e-kind.sh
 
 # PLAN-008. Local regression tests need no Docker. The live target owns a fresh kind cluster.

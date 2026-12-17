@@ -1,5 +1,41 @@
 # Testing Guide
 
+## One command for local tests
+
+From the repository root run the following command.
+
+```bash
+./run.sh 51
+```
+
+Use a checkout with the v1.0.1 tag, Go, Make, Python 3.9 or newer, Docker,
+kind, kubectl, Helm, Node.js with WebSocket support and Chrome. Install
+the pinned tools with `make tools` if `bin/tools/gremlins` is missing.
+Allow registry access and leave the Mac lid open. Option 51 uses
+`caffeinate -i` automatically when available.
+
+The synthetic soak starts first and needs about 30 minutes plus setup.
+The default limit is three concurrent jobs, which can use four kind nodes.
+Reloader, Helm, raw YAML, safety, audit review, recovery, rollback, PVC,
+notification delivery, wiki installs, upgrade and platform tests use
+disposable clusters. The batch also runs Go race tests, coverage checks,
+offline runner tests, dashboard tests and mutation tests. Mutation tests
+work on a temporary source copy. Avoid editing the checkout or starting
+other kind suites during the run.
+
+Look for **Run directory** in the terminal. Each completed suite appends
+a result, elapsed seconds and log path to `summary.txt` there. During
+quiet periods the terminal lists running suites every 30 seconds.
+For upgrade, load and platform details, open the nested run directory
+printed in the corresponding log. A failed suite leaves the others
+running. Any failure returns a nonzero exit. Share only redacted logs.
+
+On a smaller host set `LOCAL_JOBS=2` or `LOCAL_JOBS=1` before the command.
+Use [option 49](#parallel-validation) alone for performance comparisons.
+Parallel load can distort measurements. This batch does not replace
+pre-push lint and dependency checks, hosted CI, the staging pilot or
+an unaided reader trial. It does not publish images or push commits.
+
 ## Verify the installation guide
 
 From the repository root, run `make test-wiki-lab` for the offline checks.

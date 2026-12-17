@@ -14,6 +14,8 @@ Historical findings retain their original evidence. Future work is counted separ
 
 ## Open work
 
+**2026-12-17 [option 51](../docs/wiki/08-testing.md#one-command-for-local-tests).** The local batch lists 16 suites. All 6 scheduler tests passed. Docker access was denied and Chrome exited at startup both directly and under the runner. Await a complete host run. Existing CI, staging and reader checks remain open.
+
 **2026-12-17 option 49.** Isolated soak passed. See STATUS for measurements. Log `/tmp/auto-agent-parallel-babq70tv/TEST-12.log` SHA-256 `27049925b1cd928356ab2fe85ef5aefe4556a5b9e11acafbbc1526310f604514`.
 
 **Option 48 evidence** from `/tmp/auto-agent-parallel-tqi8ok8l` on 2026-12-17. All clusters were deleted.

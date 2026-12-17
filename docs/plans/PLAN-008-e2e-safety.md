@@ -165,6 +165,10 @@ when performance is in doubt. Detection latency includes processing
 outside the watcher queue. TEST-13 reports the native Kubernetes version,
 architecture and local image ID separately from executable cross-builds.
 
+The [combined local run](../wiki/08-testing.md#one-command-for-local-tests)
+starts TEST-12 alongside independent suites. Treat this as a regression
+check. Repeat the soak alone before comparing measurements to limits.
+
 ## TEST-14 runner budget and release checks
 
 Reviewed 2026-12-17. Recommend keeping additional runs manual before each

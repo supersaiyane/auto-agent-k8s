@@ -46,6 +46,9 @@ row() {
             set -- "$@" "$answer"
             ;;
     esac
+    if [[ "$id" == 51 ]] && command -v caffeinate >/dev/null 2>&1; then
+        set -- caffeinate -i "$@"
+    fi
     echo "Running $*"
     exec "$@"
 }
@@ -101,6 +104,7 @@ menu() {
     row 48 kind 'Run upgrade, 30 minute soak and platform checks in parallel.' make e2e-parallel
     row 49 kind 'Repeat only the 30 minute isolated soak.' make e2e-soak
     row 50 kind 'Verify wiki installs, dry-run evidence and cleanup.' make e2e-wiki
+    row 51 kind 'Run all local automated test suites with parallel jobs and logs.' make test-local-all
 }
 
 show_menu() {

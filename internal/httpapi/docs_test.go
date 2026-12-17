@@ -44,7 +44,8 @@ var fileName = regexp.MustCompile(`\.(go|ya?ml|md|js|mjs|css|html|json|sh|txt)$`
 var externalRoutes = map[string]bool{"/api/v2/alerts": true} // Alertmanager
 
 var notSettings = map[string]bool{
-	"POD_IP": true, "HOST_IP": true, "GOMAXPROCS": true, "TLS_CERT": true,
+	"LOCAL_JOBS": true, // Concurrency for scripts/all_local.py only.
+	"POD_IP":     true, "HOST_IP": true, "GOMAXPROCS": true, "TLS_CERT": true,
 }
 
 // ISS-057: a page that names a setting, an API route or a Helm value that
