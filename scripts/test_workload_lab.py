@@ -4,6 +4,16 @@ import workload_lab as lab
 
 
 class Evidence(unittest.TestCase):
+    def test_binding_only(self):
+        original = {"containers": [{"name": "probe"}]}
+        pod = {"metadata": {"uid": "one"}, "spec": dict(original, nodeName="lab")}
+        lab.check_probe(pod, "one", original, "lab")
+        self.assertNotIn("nodeName", original)
+        for uid, spec in (("two", pod["spec"]), ("one", original), ("one", dict(original, nodeName="other")),
+                          ("one", dict(pod["spec"], containers=[]))):
+            with self.assertRaises(RuntimeError):
+                lab.check_probe({"metadata": {"uid": uid}, "spec": spec}, "one", original, "lab")
+
     def test_incremental_rank(self):
         self.assertEqual(lab.p95({0.1: 3, 1: 5, float("inf"): 5},
                                  {0.1: 22, 1: 25, float("inf"): 25}), (20, 0.1))

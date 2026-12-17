@@ -74,7 +74,8 @@ set -o pipefail
 
 The modelled profile uses a three-replica Deployment, a two-replica
 StatefulSet, a Job and three crashing pods. Each probe fails twice
-before recovering on the same pod. The runner compares UID and spec,
+before recovering on the same pod. The runner checks the UID and spec against the creation response with
+the expected node binding,
 looks for matching watcher logs and checks that the Job and rollout finish.
 During a three-minute sampling window two clients race to update a
 disposable policy annotation. Conflicts must retry without losing writes.

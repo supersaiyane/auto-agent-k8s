@@ -6,13 +6,17 @@
 
 | Register | Measured from the rows below |
 | --- | --- |
-| Open review findings | 0 |
+| Open review findings | 1 |
 | Resolved findings | 133 total, 129 fixed and 4 closed by decision |
 | Roadmap | 27 total, 16 done, 3 pending, 3 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
+
+| ID | Severity and resolution | Finding | Evidence | Plan task |
+| --- | --- | --- | --- | --- |
+| ISS-134 | P2 (VERIFYING 2026-12-17) | Option 52 compared unbound creation specs to scheduled pods. | The first run failed the comparison. The corrected test checks UID and every spec field with the expected node binding before and after load. Offline regression passed. Await live replay. | TEST-12 |
 
 **2026-12-17 [option 51](../docs/wiki/08-testing.md#one-command-for-local-tests).** Verified 16/16 local suites passed in 1905 seconds. The dashboard passed on the host. All 10 reloader scenarios and 60 synthetic findings passed. See STATUS for evidence. TEST-07 awaits CI. TEST-12 still needs representative load, agreed limits and direct queue measurement. The reader trial and staging remain open.
 

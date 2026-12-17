@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+**ISS-134** on 2026-12-17. The first option 52 run recorded 36 policy writes and 18 conflict retries. It failed on pod comparison and the cluster was removed. The original check assumed the pod was bound at creation. The corrected runner checks the assigned node and rejects other changes. A regression covers replacement, reassignment and container edits.
+
 **TEST-12 local profile** on 2026-12-17. Option 52 adds a direct watcher queue histogram, recoverable faults and concurrent policy writes. Watcher race tests, cluster isolation and offline evidence checks passed. Await the Docker run and agreement on the representative profile and limits.
 
 **Local batch** on 2026-12-17. Option 51 passed 16/16 suites in 1905 seconds on the host, including Chrome, mutation testing and all 10 reloader scenarios. Measured Go coverage was 95.1%. Logs confirm 15 disposable cluster removals.

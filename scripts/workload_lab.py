@@ -74,6 +74,17 @@ def workloads():
         run("kubectl", "-n", LAB, "rollout", "status", target, "--timeout=180s")
 
 
+def check_probe(pod, uid, spec, node):
+    # Admission returns an unbound spec. Only the scheduler's binding to
+    # this lab's sole node may differ from the creation response.
+    require(pod["metadata"]["uid"] == uid, "probe UID changed")
+    require(spec.get("nodeName", node) == node, "unexpected initial node")
+    expected = dict(spec, nodeName=node)
+    changed = sorted(key for key in expected.keys() | pod["spec"].keys()
+                     if key not in expected or key not in pod["spec"] or expected[key] != pod["spec"][key])
+    require(not changed, f"probe spec fields changed: {changed}")
+
+
 def measure():
     pods = scale.agents()
     watcher, = [name for name, pod in pods.items() if pod["metadata"]["labels"]["app"] == "auto-agent"]
@@ -103,6 +114,9 @@ def measure():
         pod = scale.api(f"/api/v1/namespaces/{LAB}/pods", "POST", body)
         faults[name] = (pod["metadata"]["uid"], pod["spec"], scale.log_time(pod["metadata"]["creationTimestamp"]))
         print("Injected", name, faults[name][0], pod["metadata"]["creationTimestamp"])
+    for name, (uid, spec, _) in faults.items():
+        run("kubectl", "-n", LAB, "wait", "--for=condition=PodScheduled", "pod/"+name, "--timeout=60s")
+        check_probe(get("pod", name, LAB), uid, spec, node)
     start = time.monotonic()
     conflicts = writes = 0
     with ThreadPoolExecutor(3) as pool:
@@ -130,7 +144,7 @@ def measure():
     logs = k("-n", NS, "logs", watcher, "-c", "agent", "--timestamps")
     for name, (uid, spec, created) in faults.items():
         pod = get("pod", name, LAB)
-        require((pod["metadata"]["uid"], pod["spec"]) == (uid, spec), "fault pod changed")
+        check_probe(pod, uid, spec, node)
         status, = pod["status"]["containerStatuses"]
         require(status["ready"] and status["restartCount"] >= 2, "probe did not recover: "+name)
         stamps = re.findall(r"(?m)^(\S+) .*CrashLoopBackOff detected on mixed-test/" + name + " ", logs)

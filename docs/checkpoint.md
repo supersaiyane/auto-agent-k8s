@@ -87,7 +87,7 @@ On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documenta
 
 ## Next action
 
-Review `/tmp/auto-agent-workload.log` from option 52. Record queue p95 as an upper bound and confirm the profile and thresholds before closing TEST-12.
+Review `/tmp/auto-agent-workload-v2.log` from option 52. Record queue p95 as an upper bound and confirm the profile and thresholds before closing TEST-12.
 
 Option 51 passed 16/16 suites on 2026-12-17. See [STATUS](../tasks/STATUS.md) for host evidence. Use option 49 alone for a performance baseline. Agree on representative workloads and limits and measure queue delay for TEST-12.
 
