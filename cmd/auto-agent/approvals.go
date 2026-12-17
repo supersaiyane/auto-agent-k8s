@@ -46,7 +46,23 @@ func (x approvalsAPI) List() []httpapi.ApprovalItem {
 }
 
 func (x approvalsAPI) Approve(ctx context.Context, id, user string) (string, error) {
-	msg, err := kube.ApproveFix(ctx, x.a.deps, id, user)
+	// The HTTP routing decision can predate a Lease handoff. Cancel new
+	// dispatches with the term while allowing an issued write to report back.
+	if x.a.le == nil {
+		return "", httpapi.ErrApprovalConflict
+	}
+	term := x.a.le.Term()
+	if term == nil {
+		return "", httpapi.ErrApprovalConflict
+	}
+	dispatch, cancel := context.WithCancel(term)
+	defer cancel()
+	stop := context.AfterFunc(ctx, cancel)
+	defer stop()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	msg, err := kube.ApproveFix(dispatch, x.a.deps, id, user)
 	return msg, approvalErr(err)
 }
 

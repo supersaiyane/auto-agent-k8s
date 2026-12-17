@@ -25,6 +25,7 @@ import (
 	"github.com/supersaiyane/auto-agent-k8s/internal/events"
 	"github.com/supersaiyane/auto-agent-k8s/internal/httpapi"
 	"github.com/supersaiyane/auto-agent-k8s/internal/kube"
+	"github.com/supersaiyane/auto-agent-k8s/internal/leader"
 	"github.com/supersaiyane/auto-agent-k8s/internal/policy"
 )
 
@@ -487,6 +488,15 @@ func TestApprovalsAdapter(t *testing.T) {
 	api := approvalsFor(a)
 	if items := api.List(); len(items) != 0 {
 		t.Fatalf("an empty queue lists nothing: %+v", items)
+	}
+	a.le = &leader.Elector{}
+	if _, err := api.Approve(t.Context(), "nope", "slack:U1"); !errors.Is(err, httpapi.ErrApprovalConflict) {
+		t.Fatalf("standby reached the queue: %v", err)
+	}
+	a.le = leader.Start(t.Context(), fake.NewSimpleClientset(), "agent", "approval", "controller")
+	deadline := time.Now().Add(5 * time.Second)
+	for !a.le.IsLeader() && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
 	}
 	if _, err := api.Approve(context.Background(), "nope", "slack:U1"); !errors.Is(err, httpapi.ErrApprovalNotFound) {
 		t.Fatalf("approving an unknown id is not found: %v", err)

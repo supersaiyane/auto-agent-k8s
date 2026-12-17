@@ -1,15 +1,15 @@
 # Issue Detectors
 
-Auto-Agent detects every category of Kubernetes failure. Each detector has a severity, detection method, timing, and remediation action.
+Search for the reason in **Events**. Timings are approximate and depend on configured intervals. The action column describes possible responses subject to [safety checks](05-safety.md). Start with the [symptom index](23-feature-status.md#diagnose-an-incident) for prerequisites and limitations.
 
-## Pod-Level Issues (18)
+## Pod-Level Issues
 
 | # | Issue | Severity | Detection | Timing | Action (fix mode) |
 |---|-------|----------|-----------|--------|-------------------|
 | 1 | CrashLoopBackOff | Critical | Container waiting reason | Event-driven, <30s | Delete pod (controller recreates) |
 | 2 | OOMKilled | Critical | LastTerminationState.Terminated.Reason | Event-driven | Open GitOps PR to bump memory limit |
-| 3 | ImagePullBackOff | Critical | Container waiting reason | Event-driven | Delete pod to retry pull |
-| 4 | ErrImagePull | Critical | Container waiting reason | Event-driven | Delete pod to retry pull |
+| 3 | ImagePullBackOff | Critical | Container waiting reason | Event-driven | Check registry cause before any retry |
+| 4 | ErrImagePull | Critical | Container waiting reason | Event-driven | Check registry cause before any retry |
 | 5 | CreateContainerConfigError | Critical | Container waiting reason | Event-driven | Alert: missing ConfigMap/Secret |
 | 6 | Init:Error | Warning | InitContainerStatuses waiting | Event-driven | Delete pod to retry init |
 | 7 | Init:CrashLoopBackOff | Warning | InitContainerStatuses waiting | Event-driven | Delete pod to retry init |
@@ -25,12 +25,12 @@ Auto-Agent detects every category of Kubernetes failure. Each detector has a sev
 | 17 | EphemeralStorageFull | Warning | Pod phase Failed, evicted for ephemeral-storage | 2min scan | Alert: container filling emptyDir |
 | 18 | Evicted pods | Info | Pod phase Failed, reason Evicted | 2min scan | Clean up (delete evicted pods) |
 
-## Node-Level Issues (8)
+## Node-Level Issues
 
 | # | Issue | Severity | Detection | Timing | Action |
 |---|-------|----------|-----------|--------|--------|
-| 19 | MemoryPressure | Critical | Node condition change | Event-driven | Cordon + evict non-critical pods |
-| 20 | DiskPressure | Critical | Node condition change | Event-driven | Cordon + evict non-critical pods |
+| 19 | MemoryPressure | Critical | Node condition change | Event-driven | Node opt-in required. Eligible pods only |
+| 20 | DiskPressure | Critical | Node condition change | Event-driven | Node opt-in required. Eligible pods only |
 | 21 | NodeNotReady | Critical | Node Ready condition False | 2min scan (leader) | Alert from leader (works when node's agent is down) |
 | 22 | PIDPressure | Critical | Node condition | 2min scan | Alert: too many processes |
 | 23 | NetworkUnavailable | Critical | Node condition | 2min scan | Alert: CNI plugin issue |
@@ -38,7 +38,7 @@ Auto-Agent detects every category of Kubernetes failure. Each detector has a sev
 | 25 | CordonedForgotten | Info | Node Unschedulable but Ready (not by us) | 2min scan | Alert: forgotten maintenance cordon |
 | 26 | ClockSkew | Warning | Last heartbeat >5min old but node claims Ready | 2min scan | Alert: NTP sync issue |
 
-## Workload-Level Issues (10)
+## Workload-Level Issues
 
 | # | Issue | Severity | Detection | Timing | Action |
 |---|-------|----------|-----------|--------|--------|
@@ -53,7 +53,7 @@ Auto-Agent detects every category of Kubernetes failure. Each detector has a sev
 | 35 | Deployment paused | Info | Spec.Paused = true | 2min scan | Alert: forgotten pause |
 | 36 | ReplicaSet failure | Critical | ReplicaFailure condition | 2min scan | Alert: quota/admission blocking |
 
-## Storage Issues (7)
+## Storage Issues
 
 | # | Issue | Severity | Detection | Timing | Action |
 |---|-------|----------|-----------|--------|--------|
@@ -63,7 +63,7 @@ Auto-Agent detects every category of Kubernetes failure. Each detector has a sev
 | 40 | Volume attach stuck | Critical | Pod events with AttachVolume/Multi-Attach | 5min scan | Alert: wrong AZ or multi-attach |
 | 41 | Ephemeral storage full | Warning | Pod evicted for ephemeral-storage | 2min scan | Alert |
 
-## Networking Issues (7)
+## Networking Issues
 
 | # | Issue | Severity | Detection | Timing | Action |
 |---|-------|----------|-----------|--------|--------|
@@ -73,7 +73,7 @@ Auto-Agent detects every category of Kubernetes failure. Each detector has a sev
 | 45 | Ingress backend missing | Critical | Ingress backend service doesn't exist | 5min scan | Alert |
 | 46 | Ingress no backends | Critical | Ingress backend has 0 endpoints | 5min scan | Alert: 502/503 for users |
 
-## Security & Config Issues (12)
+## Security and configuration
 
 | # | Issue | Severity | Detection | Timing | Action |
 |---|-------|----------|-----------|--------|--------|
@@ -89,4 +89,4 @@ Auto-Agent detects every category of Kubernetes failure. Each detector has a sev
 
 | # | Issue | Severity | Detection | Timing | Action |
 |---|-------|----------|-----------|--------|--------|
-| 54-74 | Custom anomalies | Configurable | PromQL queries in AutoRemediationPolicy | 30s scan | Alert when threshold breached |
+| Custom | Custom anomalies | Configurable | PromQL queries in AutoRemediationPolicy | 30s scan | Alert when threshold breached |

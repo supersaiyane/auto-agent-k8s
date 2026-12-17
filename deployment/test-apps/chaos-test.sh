@@ -15,7 +15,7 @@ check_log() {
     local pattern=$1 timeout=${2:-60}
     for i in $(seq 1 "$timeout"); do
         echo -ne "  \033[2m    ${i}s/${timeout}s\033[0m\r"
-        if kubectl logs -n auto-agent -l app=auto-agent --tail=500 --since=20m 2>/dev/null | grep -iq "$pattern"; then
+        if kubectl logs -n auto-agent -l app=auto-agent --tail=500 --since=20m 2>/dev/null | grep -i "$pattern" >/dev/null; then
             echo -ne "\033[2K\r"
             return 0
         fi
@@ -193,21 +193,21 @@ else
 fi
 
 echo -e "${CYAN}[24]${NC} Cost API"
-if [ -n "$DASH_URL" ] && curl -sf "$DASH_URL/api/cost" 2>/dev/null | grep -q "totalMonthly"; then
+if [ -n "$DASH_URL" ] && curl -sf "$DASH_URL/api/cost" 2>/dev/null | grep "totalMonthly" >/dev/null; then
     ok "Cost API working"
 else
     warn "Cost API not reachable"
 fi
 
 echo -e "${CYAN}[25]${NC} Cluster API"
-if [ -n "$DASH_URL" ] && curl -sf "$DASH_URL/api/cluster" 2>/dev/null | grep -q "chaos"; then
+if [ -n "$DASH_URL" ] && curl -sf "$DASH_URL/api/cluster" 2>/dev/null | grep "chaos" >/dev/null; then
     ok "Cluster API shows chaos namespace"
 else
     warn "Cluster API not reachable"
 fi
 
 echo -e "${CYAN}[26]${NC} Resources API"
-if [ -n "$DASH_URL" ] && curl -sf "$DASH_URL/api/resources" 2>/dev/null | grep -q "overuse"; then
+if [ -n "$DASH_URL" ] && curl -sf "$DASH_URL/api/resources" 2>/dev/null | grep "overuse" >/dev/null; then
     ok "Resources API with overuse/underuse detection"
 else
     warn "Resources API not reachable"

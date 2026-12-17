@@ -14,6 +14,7 @@ import (
 	"k8s.io/klog/v2"
 
 	"github.com/supersaiyane/auto-agent-k8s/internal/obs"
+	"github.com/supersaiyane/auto-agent-k8s/internal/redact"
 )
 
 // EventType categorizes recorded events.
@@ -141,6 +142,7 @@ func (r *Recorder) loadFromFile() {
 			bad++
 			continue
 		}
+		e.Message = redact.Credentials(e.Message)
 		if e.ID >= r.nextID {
 			r.nextID = e.ID + 1
 		}
@@ -169,6 +171,7 @@ func persistFailed(op, path string, err error) {
 
 // Record adds an event. If persistence is enabled, also writes to disk.
 func (r *Recorder) Record(e Event) {
+	e.Message = redact.Credentials(e.Message)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	e.ID = r.nextID

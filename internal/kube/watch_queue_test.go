@@ -11,6 +11,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/tools/cache"
+	"k8s.io/client-go/util/workqueue"
 
 	"github.com/supersaiyane/auto-agent-k8s/internal/obs"
 )
@@ -166,4 +167,28 @@ func TestWatcherBurst(t *testing.T) {
 	}
 	slices.Sort(delays)
 	t.Logf("synthetic healthy pod burst, keys=%d workers=%d admission=%d p95=%v max=%v", len(delays), maxConcurrentHandlers, limit, delays[total*95/100-1], delays[total-1])
+}
+
+func TestWatcherQueueDelay(t *testing.T) {
+	now := time.Unix(0, 0)
+	var waits []float64
+	fifo := newTimedFIFO(func() time.Time { return now }, func(seconds float64) { waits = append(waits, seconds) })
+	q := workqueue.NewTypedWithConfig(workqueue.TypedQueueConfig[string]{Queue: fifo})
+	defer q.ShutDown()
+	q.Add("a")
+	now = now.Add(time.Second)
+	q.Add("a")
+	q.Add("b")
+	now = now.Add(time.Second)
+	first, _ := q.Get()
+	q.Add(first)
+	q.Done(first)
+	now = now.Add(time.Second)
+	second, _ := q.Get()
+	q.Done(second)
+	last, _ := q.Get()
+	q.Done(last)
+	if first != "a" || second != "b" || last != "a" || !slices.Equal(waits, []float64{2, 2, 1}) || len(fifo.entered) != 0 {
+		t.Fatalf("unexpected dequeue order, duration or retained timestamps: %s %s %s %v", first, second, last, waits)
+	}
 }

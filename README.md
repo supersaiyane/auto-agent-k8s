@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/go-1.26-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Kubernetes](https://img.shields.io/badge/kubernetes-agent-326CE5?logo=kubernetes&logoColor=white)](docs/GUIDE.md)
-[![Helm](https://img.shields.io/badge/helm%20chart-1.1.0-0F1689?logo=helm&logoColor=white)](charts/auto-agent)
+[![Helm](https://img.shields.io/badge/helm%20chart-1.2.0-0F1689?logo=helm&logoColor=white)](charts/auto-agent)
 [![Coverage](https://img.shields.io/badge/coverage-95%25-brightgreen)](scripts/coverage-check.sh)
 [![Mutation tested](https://img.shields.io/badge/mutation%20tested-gremlins-orange)](Makefile)
 [![Default mode](https://img.shields.io/badge/default%20mode-dry--run-informational)](docs/CONFIGURATION.md)
@@ -19,18 +19,18 @@ configuration change.
 workloads or nodes. It still maintains its leader lease and can write its
 own settings and approval records. The default fix scope is empty.
 
-## Staging decision for v1.1.0
+## Release v1.2.0
 
-**Go for supervised dry-run staging.** Use the [release packages](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.1.0)
-and [staging checklist](docs/releases/v1.1.0.md). Keep workload fixes and
-node remediation disabled. Validate the target cluster's permissions,
-alert destinations and resource use before authorizing repairs.
+Use the [release assets](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.2.0)
+and [verification and rollback guide](docs/releases/v1.2.0.md). The published
+image targets Linux AMD64. Keep dry-run enabled and the repair scope empty.
+Staging and production rollout are [on hold](#upcoming-features).
 
 > **Upgrading from v1.0.x?** Use the digest-pinned chart archive.
 > Upgrade both roles together and request fresh proposals for legacy approvals.
 > [Check the upgrade steps](docs/GUIDE.md#45-upgrade-and-uninstall).
 
-## Improvements on 2026-12-15 and 2026-12-16
+## Release history
 
 | Date | Improvement | Evidence |
 | --- | --- | --- |
@@ -41,6 +41,8 @@ alert destinations and resource use before authorizing repairs.
 | 2026-12-15 | Both installation paths protect existing kind clusters. Raw deployment must pass before image publication. | [Verification](tasks/STATUS.md#remote-verification) |
 | 2026-12-16 | Release checks wait for both rollouts and compare every ready agent with the signed digest. | [Clean installation](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714416865) |
 | 2026-12-16 | Versioned container, Helm archive, SBOM and checksums share a release. | [Package and staging instructions](docs/releases/v1.1.0.md) |
+| 2026-12-17 | Reload readiness and handoff, approval audits, HPA ownership checks, redaction and direct queue timing | [v1.2.0 release notes](docs/releases/v1.2.0.md) |
+| 2026-12-17 | Parallel local regression and isolated mixed workload checks | [Test commands and logs](docs/wiki/08-testing.md#one-command-for-local-tests) |
 
 ## What the agent can change
 
@@ -137,6 +139,12 @@ token the API returns 503. Keep node remediation disabled during the pilot.
 
 ## Develop
 
+Run [`./run.sh`](run.sh) from the repository root to choose a task by number.
+Use `./run.sh --list` to browse or `./run.sh 1` for safety checks without Docker.
+Run [all local automated tests](docs/wiki/08-testing.md#one-command-for-local-tests) with `./run.sh 51`. It runs independent suites in parallel and saves a log for each.
+Run [option 52](docs/wiki/14-scaling-production.md#local-mixed-workload) separately for watcher queue timing and concurrent policy updates on a disposable cluster.
+Use `./run.sh 41` for [offline reloader tests](docs/wiki/08-testing.md#reloader-checks) or `./run.sh 42` for the disposable kind suite. Choose `0` to quit. Cluster actions ask you to type the current Kubernetes context.
+
 **Run local E2E before pushing** when Docker Desktop is reachable.
 Use `docker info` to check access, then run `make e2e e2e-raw` from the
 repository root. The Helm target includes the dashboard test. GitHub runs the safety suite and
@@ -146,6 +154,7 @@ artifact on a clean cluster after publication.
 [PLAN-008](docs/plans/PLAN-008-e2e-safety.md) adds independent remediation
 checks. Run `make test-safety` without Docker and `make e2e-safety` on kind.
 To repeat a single live scenario, use `make e2e-safety CASE=policy`.
+Run `./run.sh 43` for the separate scaling and audit export checks.
 
 **Use disposable kind clusters only.** All E2E targets require a fresh
 cluster name and use a temporary kubeconfig. Follow [isolated test clusters](docs/GUIDE.md#isolated-test-clusters)
@@ -157,6 +166,7 @@ make verify     # build, vet, race tests, coverage gate, lint, govulncheck,
                 # writing check, helm lint, generated manifests in sync
 make e2e        # dashboard in headless Chrome, then a kind cluster: dry-run
                 # leaves pods alone, API needs a token, scopes hold, non-root
+make e2e-reloader  # all ten reload scenarios on disposable kind
 make e2e-raw    # raw deployment, secret preservation and teardown on disposable kind
 make mutation   # mutation testing of the gate, guardrails, approvals,
                 # redaction and rate limiting
@@ -286,14 +296,26 @@ leader change does not lose it (ADR-003).
 
 ## Upcoming features
 
-Development is deferred. The [plan index](docs/plans/README.md) separates
-delivered work from these proposals.
+**Backlog on hold as of 2026-12-17.** No delivery dates are assigned.
+The [feature inventory](docs/wiki/23-feature-status.md) describes what is
+available in v1.2.0. The [tracker](tasks/ISSUES.md) records the evidence
+needed before work resumes.
 
-| Feature | Current behavior | Deferred scope |
+| Proposed feature | Available now | On hold |
 | --- | --- | --- |
-| [PLAN-005](docs/plans/PLAN-005-incident-grouping.md) | Deployment history and deduplication | Group related findings under a common cause and coordinate notifications. |
-| [PLAN-006](docs/plans/PLAN-006-dashboard-oidc.md) | Shared bearer token | Individual OIDC sign-in, permissions and attribution. |
-| [PLAN-007](docs/plans/PLAN-007-quota-ceilings.md) | Guided quota advice under ISS-077 | Approved quota increases subject to owner-defined ceilings. |
+| [Incident grouping](docs/plans/PLAN-005-incident-grouping.md) | Deployment history and deduplication | Correlate related findings and coordinate notifications. |
+| [Dashboard OIDC](docs/plans/PLAN-006-dashboard-oidc.md) | Shared bearer token | Individual sign-in, permissions and attribution. |
+| [Quota increases](docs/plans/PLAN-007-quota-ceilings.md) | Guided quota advice | Automated changes with approved ceilings and ownership. |
+| [Recurring tests](docs/plans/PLAN-008-e2e-safety.md#test-14-runner-budget-and-release-checks) | Local commands and change-triggered CI | TEST-14 remains undecided. No nightly safety or weekly load timer is enabled. |
+
+### Validation and rollout on hold
+
+| Area | Verified locally | Still required |
+| --- | --- | --- |
+| [Reloader](tasks/ISSUES.md#reloader-e2e-tests) | ConfigMap and opt-in Secret scenarios passed. | Check the release CI result for TEST-07 before sign-off. |
+| [Documentation](docs/wiki/20-contributing.md#first-time-reader-trial) | Script, YAML and Helm walkthroughs passed on disposable clusters. | DOC-06 needs an unaided first-time reader report. |
+| [Staging](tasks/ISSUES.md#staging-and-rollout) | Local dry-run, fault recovery and mixed workload checks passed. | STG-01 through STG-03 need a designated AMD64 cluster, operator, signed digest, pilot and operational evidence. |
+| Supervised repair | Fix paths tested on disposable fixtures. | STG-04 needs explicit approval, rollback criteria and storage driver validation. |
 
 ## Documentation
 
@@ -303,7 +325,7 @@ Full wiki: [docs/wiki/](docs/wiki/README.md), including
 [dashboard](docs/wiki/06-dashboard.md),
 [security hardening](docs/wiki/15-security-hardening.md),
 [troubleshooting](docs/wiki/11-troubleshooting.md) and the
-[historical changelog](docs/wiki/19-changelog.md). See [changes since v1.0.0 and remaining work](tasks/STATUS.md).
+[changelog](docs/wiki/19-changelog.md). See [changes since v1.0.0 and remaining work](tasks/STATUS.md).
 
 ## License
 

@@ -9,7 +9,7 @@ metadata:
   labels:
     app.kubernetes.io/name: auto-agent
     app.kubernetes.io/instance: auto-agent
-    app.kubernetes.io/version: 1.1.0
+    app.kubernetes.io/version: 1.2.0
 spec:
   selector:
     matchLabels:
@@ -24,7 +24,7 @@ spec:
         app: auto-agent
         app.kubernetes.io/name: auto-agent
         app.kubernetes.io/instance: auto-agent
-        app.kubernetes.io/version: 1.1.0
+        app.kubernetes.io/version: 1.2.0
         app.kubernetes.io/component: node
     spec:
       serviceAccountName: auto-agent-node
@@ -121,7 +121,7 @@ metadata:
   labels:
     app.kubernetes.io/name: auto-agent
     app.kubernetes.io/instance: auto-agent
-    app.kubernetes.io/version: 1.1.0
+    app.kubernetes.io/version: 1.2.0
     app.kubernetes.io/component: controller
 spec:
   replicas: 2
@@ -134,7 +134,7 @@ spec:
         app: auto-agent-controller
         app.kubernetes.io/name: auto-agent
         app.kubernetes.io/instance: auto-agent
-        app.kubernetes.io/version: 1.1.0
+        app.kubernetes.io/version: 1.2.0
         app.kubernetes.io/component: controller
       annotations:
         # The webhook and image mirror settings are read once, at start; a

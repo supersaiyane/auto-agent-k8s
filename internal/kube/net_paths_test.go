@@ -503,3 +503,44 @@ func TestRevisionParsing(t *testing.T) {
 		}
 	}
 }
+
+// TEST-04: run the scheduled check twice, including a refused rollback.
+func TestScheduledRollbackDoesNotLoop(t *testing.T) {
+	for _, denied := range []bool{false, true} {
+		t.Run(map[bool]string{false: "restored", true: "denied"}[denied], func(t *testing.T) {
+			good := replicaSet("api-2", "api", "2")
+			good.Spec.Template.Labels = map[string]string{"build": "stable", appsv1.DefaultDeploymentUniqueLabelKey: "old"}
+			h := newFindingHarness(t, stuckDeployment("api"), good, replicaSet("api-3", "api", "3"), replicaSet("api-1", "api", "1"))
+			openGuardrails(h.deps)
+			kc := fakeOf(h)
+			if denied {
+				kc.PrependReactor("update", "deployments", refuse("deployments"))
+			}
+			ctx := context.Background()
+			CheckStuckRollouts(ctx, h.deps)
+			CheckStuckRollouts(ctx, h.deps)
+			writes := 0
+			for _, a := range kc.Actions() {
+				if a.GetVerb() == "update" && a.GetResource().Resource == "deployments" {
+					writes++
+				}
+			}
+			if writes != 1 || len(h.slack.Messages()) != 1 {
+				t.Fatalf("updates=%d, messages=%v", writes, h.slack.Messages())
+			}
+			d, err := kc.AppsV1().Deployments("default").Get(ctx, "api", metav1.GetOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if denied {
+				if d.Annotations["auto-agent.io/rollback-to"] != "" || !strings.Contains(h.slack.Messages()[0], "failed") {
+					t.Fatal("denial must surface without changing the workload")
+				}
+				return
+			}
+			if d.Annotations["auto-agent.io/rollback-to"] != "2" || d.Spec.Template.Labels["build"] != "stable" || d.Spec.Template.Labels[appsv1.DefaultDeploymentUniqueLabelKey] != "" {
+				t.Fatal("wrong rollback target")
+			}
+		})
+	}
+}

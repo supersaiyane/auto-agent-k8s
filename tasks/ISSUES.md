@@ -1,16 +1,164 @@
-# Findings and fixes
+# Project tracker
 
-[Open work](#open-work) · [Fixed](#fixed) · [Closed by decision](#closed-by-decision) · [Validation](STATUS.md#validation)
+[Resume here](#open-work) · [Staging](#staging-and-rollout) · [Tests](#safety-and-reliability-tests) · [Reloader](#reloader-e2e-tests) · [User documentation](#user-documentation) · [Development](#development-roadmap) · [Fixed](#fixed) · [Closed by decision](#closed-by-decision)
 
-Reviewed 2026-12-16. PLAN-008 follows the v1.1.0 release.
-Measured from 123 entries below, 0 outstanding, 119 recorded fixed and 4 closed by decision.
-Historical fixes retain their original evidence and dates. The review did not retest each historical fix.
+**Backlog on hold from 2026-12-17.** Release publication is authorized separately. Existing statuses show where work stopped. See [Upcoming features](../README.md#upcoming-features) for scope and rollout limits.
+
+| Register | Measured from the rows below |
+| --- | --- |
+| Open review findings | 0 |
+| Resolved findings | 135 total, 131 fixed and 4 closed by decision |
+| Roadmap | 27 total, 17 done, 3 pending, 2 in progress, 2 awaiting decisions and 3 deferred proposals |
+
+Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
 
-All tracked findings have a resolution. See [validation](STATUS.md#validation) for evidence and limits.
+**2026-12-17 [option 51](../docs/wiki/08-testing.md#one-command-for-local-tests).** Verified 16/16 local suites passed in 1905 seconds. The dashboard passed on the host. All 10 reloader scenarios and 60 synthetic findings passed. See STATUS for evidence. TEST-07 awaits CI. See option 52 in TEST-12 for direct queue measurements. The reader trial and staging remain open.
+
+**2026-12-17 option 49.** Isolated soak passed. See STATUS for measurements. Log `/tmp/auto-agent-parallel-babq70tv/TEST-12.log` SHA-256 `27049925b1cd928356ab2fe85ef5aefe4556a5b9e11acafbbc1526310f604514`.
+
+**Option 48 evidence** from `/tmp/auto-agent-parallel-tqi8ok8l` on 2026-12-17. All clusters were deleted.
+
+| Suite | Log SHA-256 |
+| --- | --- |
+| TEST-11.log | `19546881c7e074f646faf9f9f57a86726c0a33240b2207838b3adebae13d81e0` |
+| TEST-12.log | `bb77ccc50c38c1d9e5cf14fabcaea825b3851f24917269e3b49ecb80d4c2a711` |
+| TEST-13.log | `653a038a4f0603c5217dfb7a1fd39e246098b5ea4d2386f4935a87d27816430e` |
+
+**2026-12-17 option 48.** 7 offline runner tests passed. The live suites used separate kind clusters. Evidence follows in the test rows.
+
+**2026-12-17 option 47.** TEST-09 passed. The runner removed the disposable cluster. Log `/tmp/auto-agent-delivery.log` SHA-256 `5f1b868bde92be7e1309b16adef31771ec240085a6468a8352e08ef762640ede`.
+
+**2026-12-17 option 46.** TEST-08 passed. The disposable cluster was removed. Log `/tmp/auto-agent-pvc-v2.log` SHA-256 `fec0dba2e526f223c2924b14254aa0fa098d1f0a9b0d26cb18acffee8aa97316`.
+
+**2026-12-17 first option 46 run.** 5 cases passed. Shrink and rejection timed out before the PVCs bound. The cluster was removed. The runner now binds by volume name and polls once per second for up to 60 seconds. Log `/tmp/auto-agent-pvc.log` SHA-256 `bcdeb406ef5c9a7a358f841d315fbb66abf8065679028182bb77358f58804a4b`.
+
+**2026-12-17 option 45.** TEST-04 passed. The runner removed the disposable cluster. Log `/tmp/auto-agent-rollback.log` SHA-256 `5b16a70faf6265c87079529c844bcdd99f5affa77b06e443e8b1c4b92615b2e6`.
+
+**2026-12-17 option 44.** Disposable recovery cluster removed. Log `/tmp/auto-agent-recovery.log` SHA-256 `f29bb9bed84ac5857b547e176c1c284c97de3ba61cd5f2dafc337411be23c622`.
+
+**2026-12-17 option 43.** ISS-126 and ISS-127 passed. Disposable kind cluster removed. Log `/tmp/auto-agent-review.log` SHA-256 `06081f9a8e618d65badc4e9361c7eee935801a8bfd683426b15d11e265d8f4b4`.
+
+**2026-12-17 approval rerun.** Full Helm suite passed, including TEST-02, ISS-130, RBAC, TLS and image mirroring. Cluster removed. Log `/tmp/auto-agent-approval-v2.log` SHA-256 `d4f75c1ca97d899279e3f48b0a7ff4b53afc6c5b92a8c3d8aff84ba223e86ae3`.
+
+**Earlier approval run.** TEST-02 passed. The Helm suite stopped at ISS-130 and removed its cluster. Log `/tmp/auto-agent-approval.log` SHA-256 `b2dcefff082a3a8e15c8b6dce22d59b70b5c2de5e31692243afc04c8717143e9`.
+
+**Local kind run on 2026-12-16.** Option 6 passed dry-run, policy, scope,
+repair, RBAC, corrupt ledger and missing ledger checks. Both disposable
+clusters were removed. Option 42 results are recorded below.
+
+**Staging starts with STG-01.** Keep workload
+fixes and node remediation off for the pilot. Production rollout requires a
+separate decision.
+
+| Completed milestone | Evidence and limits |
+| --- | --- |
+| [v1.1.0](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.1.0) | [Release CI](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49717997631) published the signed image, pinned chart, checksums and SBOM. |
+| [PLAN-008 first scenarios](../docs/plans/PLAN-008-e2e-safety.md#evidence) | Local kind and [CI](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49724783989/job/153178072250) passed preview, refusal, scope, repair, RBAC and ledger faults. This work followed v1.1.0 at [031f442](https://github.com/supersaiyane/auto-agent-k8s/commit/031f442c556bd3b0b05509b5af407a6f82b1c328). |
+| [Load and recovery](STATUS.md#scale-validation) | Synthetic status traffic passed. Local mixed load and in-flight recovery passed. Validate deployment-specific density and integrations in staging. |
+
+### Findings awaiting verification
+
+None as of 2026-12-17.
+
+## Staging and rollout
+
+Follow the [staging checklist](../docs/releases/v1.2.0.md) and [upgrade guide](../docs/GUIDE.md#45-upgrade-and-uninstall).
+Stop on unexpected writes, missing findings, digest mismatch, unauthorized
+access or persistent rollout failure. Preserve evidence and restore the reviewed dry-run configuration.
+
+| ID | Priority | State | Next action | Completion evidence |
+| --- | --- | --- | --- | --- |
+| STG-01 | P0 | Pending | Select an isolated Linux AMD64 staging environment, representative workloads and test destinations. Verify the signature, digest and platform. | 2026-12-17: Offline source chart render passed dry-run and empty repair scope checks. Signed package and staging target remain unverified. Record context, scope, approved operator, release revision and rollback procedure without secrets. |
+| STG-02 | P0 | Pending | After STG-01 install the pinned chart in dry-run with empty fix scope. Trigger a recoverable failure. | Both roles ready on the signed digest, API authentication enforced, correct preview, unchanged workload UID and spec, no unexpected writes. |
+| STG-03 | P0 | Pending | Observe leader failover, forbidden reads, API throttling, resource use and test alerts. | Save redacted logs and measurements. Compare findings against operator expectations and record discrepancies. |
+| STG-04 | P1 | Decision needed | Review the pilot and P0 test results before permitting a repair. | Record go or hold, scope and rollback criteria. If approved, demonstrate a supervised repair and recovery on a disposable workload. For PVC expansion, verify capacity and mounted filesystem growth with the staging storage driver. |
+
+## Safety and reliability tests
+
+Continue [PLAN-008](../docs/plans/PLAN-008-e2e-safety.md#follow-up-coverage).
+Run locally on disposable kind first. Record the result, then push and link CI evidence.
+
+| ID | Priority | State | Test next | Pass condition |
+| --- | --- | --- | --- | --- |
+| TEST-01 | P0 | Done | Lose leadership after a repair starts but before its result is recorded. | Old leader stops dispatching. New leader reconciles without duplicate action or lost audit history. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. ISS-131 fixed. The successor read the claim while the result was pending and refused replay. The old term blocked further dispatch. One suspended Job, one reservation and one success audit remained. |
+| TEST-02 | P0 | Done | Narrow policy or revoke scope while approval is pending. | The queued request cannot write. The audit explains why and a fresh eligible proposal works. 2026-12-17: Passed on kind. Revocation was audited, replay created no revoked Job and a new approval created one Job after restoration. The later original approval check failed separately under ISS-130. |
+| TEST-03 | P0 | Done | Interrupt API access before dispatch and after a write with a lost response. | Recovery checks live state before retrying, preserves reservations and avoids duplicate writes. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. An interrupted target read left zero reservations until a new approval succeeded. A lost creation response retained the reservation. The fresh request checked the live target and hit the hourly cap. Each case ended with one Job. |
+| TEST-04 | P1 | Done | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. 2026-12-17: TestSafetyRollback passed under the race detector with a denied write, one local escalation, a blocked retry after the dedup window and an authorized rollback. Codex verified option 45 on kind v1.35.0. Revision 1 was restored with one ready, updated and available replica. |
+| TEST-05 | P1 | Done | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. 2026-12-17: Offline checks passed for both HPA directions and a reduced policy limit. All three checks passed with real Kubernetes objects and controlled CPU readings on kind. |
+| TEST-06 | P1 | Done | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. After two API conflicts the breaker blocked two attempts, including one after the conflict cleared. A second client observed the successful write after reset. |
+| TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The release workflow runs the dedicated e2e-reloader job. Review its result before closure. |
+| TEST-08 | P1 | Done | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. 2026-12-17: All 7 TestSafetyPVC cases passed offline, including revoking expansion after the proposal. Codex verified all 7 cases on bound claims in kind v1.35.0. Only the allowed request changed from 2Gi to 3Gi. All replays failed as expected. Physical capacity stayed at 2Gi. |
+| TEST-09 | P1 | Done | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. 2026-12-17: ISS-132 fixed. TestSafetyDelivery passed with separate local receivers and a Slack timeout. Codex verified option 47 on kind v1.35.0. Detection continued during outages. Repeated scans produced no duplicates. Each local receiver accepted one delivery for the new incident after recovery. |
+| TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |
+| TEST-11 | P1 | Done | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-17: Codex verified option 48. The v1.0.1 upgrade, rollback and return preserved the scope, credentials and pending queue. The candidate refused a legacy approval. The pre-ledger rollback required snapshot recovery. |
+| TEST-12 | P2 | Done | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Option 48 passed the reservation race but missed load-56. ISS-133 closed. Codex verified option 49 on 2026-12-17 with 60/60 detections including load-56. [Option 52](../docs/wiki/14-scaling-production.md#local-mixed-workload) adds mixed workload checks and direct queue timing. Option 52 passed locally on 2026-12-17. Measured 111 queue samples with p95 at most 0.1 ms, 3/3 detected and recovered probes, 36 writes and 18 successful conflict retries. Local profile and limits accepted on 2026-12-17. STG-01 through STG-04 cover staging separately. |
+| TEST-13 | P2 | Done | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. 2026-12-17: Codex verified option 48. Published the tested matrix in STATUS. Kubernetes v1.35.0 on linux/arm64 passed a local image install and Helm test. Both Linux cross-builds passed. No signed release or native AMD64 claim. |
+| TEST-14 | P2 | Decision needed | Review cost and runtime for nightly failure tests and weekly load checks. | 2026-12-17: [Budget review](../docs/plans/PLAN-008-e2e-safety.md#test-14-runner-budget-and-release-checks) complete. Modelled extra minutes per 28 days are 0 manual, 200 weekly or 1040 nightly plus weekly. Recommend manual options 6 and 49 before release. Owner requested the decision remain open on 2026-12-17. No timer enabled. |
+
+### Reloader E2E tests
+
+Added 2026-12-16. REL-01 through REL-10 are subtasks counted once under
+TEST-07. The existing [Helm test](../scripts/e2e-kind.sh) covers rapid
+ConfigMap edits against one Deployment in dry-run and fix modes.
+
+2026-12-16: [run.sh](../run.sh) option 41 (`make test-reloader`) passed offline.
+Option 42 and the v2 retry passed seven distinct cases on kind. On 2026-12-17
+the v3 retry used the corrected API parser and verified the standby identity.
+The runner removed the disposable cluster. CI evidence remains open.
+See [live cases](../docs/wiki/08-testing.md#reloader-checks).
+
+Retry log `/tmp/auto-agent-retry-v3.log` SHA-256 `cd667a1b0258ffd9b04b2c7850a3164e192b49c720ae7eb0eac3848754462ec4`.
+
+Retry log `/tmp/auto-agent-retry-v2.log` SHA-256 `d15065ffbec47bd320fee941d5ef7aa164efb2da975198590394cce80dbf0b63`.
+
+Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852023132ef77570fb943cf7190ed980`.
+
+| Scenario | Priority | State | Setup | Pass condition |
+| --- | --- | --- | --- | --- |
+| REL-01 | P0 | Done locally | Change a key shared by three Deployments. | Each rolls once. Each rollout finishes healthy before the next begins. 2026-12-16 kind generation deltas `{'rel-01-a': 1, 'rel-01-b': 1, 'rel-01-c': 1}` |
+| REL-02 | P0 | Done locally | Change only an unused key in a ConfigMap with explicit key references. | Pod UIDs and workload revisions stay unchanged beyond the debounce window. 2026-12-16 kind generation deltas `{'rel-02-api': 1}` |
+| REL-03 | P0 | Done locally | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. 2026-12-16 kind generation deltas `{'rel-03-api': 1, 'rel-03-unrelated': 0}` |
+| REL-04 | P0 | Done locally | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. 2026-12-16 kind generation deltas `{'rel-04-api': 1}` |
+| REL-05 | P0 | Done locally | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. 2026-12-17 kind. The second rollout stalled, the third stayed unchanged and all three consumers recovered once after correction. |
+| REL-06 | P0 | Done locally | Replace the leader during a rollout. | Old leader stops dispatching. Verify the existing standby handles remaining work without duplicate or overlapping restarts. 2026-12-17 kind. The existing standby acquired the lease with only the first Deployment changing. Each of the three Deployments then finished with one revision. |
+| REL-07 | P1 | Done locally | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. 2026-12-16 kind generation deltas `{'rel-07-api': 1}` |
+| REL-08 | P1 | Done locally | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. 2026-12-16 kind verified both values and one revision for rel-08-api. |
+| REL-09 | P1 | Done locally | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. 2026-12-16 kind generation deltas `{'rel-09-sts': 1, 'rel-09-ds': 1}` |
+| REL-10 | P0 | Done locally | Rotate synthetic Secret markers and exercise success and failure paths. | Confirm reload records exist. Neither old nor new values appear in dashboard, API responses, logs or captured alerts. 2026-12-17 kind. One corrected Secret revision. Failure and recovery records, dashboard events, captured alerts and controller logs passed the synthetic marker checks. |
+
+## User documentation
+
+Requested 2026-12-16. Expand the [existing wiki](../docs/wiki/README.md) and
+[operator guide](../docs/GUIDE.md) so a first-time user can go from an empty
+test cluster to a verified finding. Keep one authoritative page per topic.
+Link each walkthrough from the wiki index and identify the release it covers.
+
+| ID | Priority | State | Deliverable | Completion criteria |
+| --- | --- | --- | --- | --- |
+| DOC-01 | P1 | Done | Start here | Explain what Auto-Agent watches, when it helps, when to leave repairs off and what still needs an operator. Define Kubernetes terms as they appear. Link paths for trying, installing and operating it. 2026-12-16 local review checked the [first incident](../docs/wiki/01-overview.md) against dry-run defaults and verified the wiki links. |
+| DOC-02 | P1 | Done | Choose and install | Compare a local kind trial, Helm, raw manifests and the deployment script. For each applicable path show prerequisites, context checks, permissions, commands, expected output, dry-run verification, upgrade, rollback and cleanup. Explain which resources remain. 2026-12-16 [deployment choices](../docs/wiki/02-quickstart.md) passed link, Bash syntax and Helm rendering checks. Live trials remain under DOC-06. |
+| DOC-03 | P1 | Done | Searchable feature index and individual instructions | Map every [feature and detector](../docs/wiki/23-feature-status.md) to a page or section. For each, describe the problem, when to use or avoid it, defaults, dependencies, permissions, affected resources and limitations. Distinguish released, source-only and planned features. 2026-12-16 [symptom index](../docs/wiki/23-feature-status.md#find-a-feature-by-symptom) links verified. TestEveryDetectorHasATest now checks every exported detector against the index. Documentation and detector tests passed. |
+| DOC-04 | P1 | Done | Enable features on an existing cluster | For every configurable feature and integration, show the exact supported Helm values, manifest, policy or dashboard steps. Include example inputs, secret references, how to apply changes, verify results and disable or undo them. Label automatic checks and guided-only actions. 2026-12-16 [operator recipes](../docs/wiki/24-enable-features.md) passed Helm rendering, shell syntax, link and Go documentation checks. External deliveries remain untested. |
+| DOC-05 | P1 | Done | Practice with a disposable workload | Walk through a failing pod, dashboard finding, proposed action and audit evidence. Show how to prove dry-run left the workload unchanged. Cover a denied action, troubleshooting, cleanup and a separate opt-in supervised repair example. Explain which run.sh options need Docker or affect the current cluster. 2026-12-16 [practice guide](../docs/wiki/08-testing.md#practice-a-failure-safely) passed link and syntax checks. Sample inputs confirmed detection of changed UIDs and specs. Live walkthrough under DOC-06. |
+| DOC-06 | P1 | In progress | Validate and maintain the wiki | 2026-12-17: make test-wiki-lab and [option 50](../docs/wiki/08-testing.md#verify-the-installation-guide) passed. Verified 3/3 fresh installs (script, manual YAML, local Helm), simulated deletion, unchanged pod UID and spec, teardown and cluster deletion. Only the [unaided first-time reader report](../docs/wiki/20-contributing.md#first-time-reader-trial) remains. |
+
+## Development roadmap
+
+Development is deferred. Each plan documents decisions to make before coding.
+
+| ID | Priority | State | First decision | Completion criteria |
+| --- | --- | --- | --- | --- |
+| PLAN-005 | P1 | Deferred | [Incident grouping](../docs/plans/PLAN-005-incident-grouping.md). Define evidence, grouping window and split rules. | Coordinate related notifications without hiding unrelated failures or authorizing extra writes. |
+| PLAN-006 | P1 | Deferred | [OIDC sign-in](../docs/plans/PLAN-006-dashboard-oidc.md). Select issuer, claims, roles and token migration. | Verify per-person audit records, least privilege, session expiration and provider outages. |
+| PLAN-007 | P2 | Deferred | [Quota increases](../docs/plans/PLAN-007-quota-ceilings.md). Name a capacity owner, approvers and spending ceilings. | Enforce current limits, approvals and replay protection. Keep ISS-077 closed by decision and quota changes manual until an owner adopts a ceiling policy. |
 
 ## Updating this tracker
+
+Update the existing backlog row when work resumes. Record the owner, date
+and passing evidence before marking it done. Recount each register separately.
+If testing uncovers a defect, link its ISS entry from the scenario.
 
 Use a stable ISS identifier per finding. Record the observation, affected path,
 priority and acceptance test here. Change OPEN to IN PROGRESS or BLOCKED
@@ -28,6 +176,18 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-135 | P2 (FIXED 2026-12-17) | [Release PR shell lint](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/50013141142) flagged ambiguous kind helper arguments and an unresolved source path. | Default and configured clusters use explicit paths. Added a configured cluster regression and declared the recovery script source. Chaos probes consume full pipelines to avoid early exit races. ShellCheck and offline ownership tests passed. | Release CI |
+| ISS-134 | P2 (FIXED 2026-12-17) | Option 52 compared unbound creation specs to scheduled pods. | The first run failed the comparison. The corrected test checks UID and every spec field with the expected node binding before and after load. Offline regression passed. Option 52 verified 3/3 original UIDs and expected specs after recovery, then removed the cluster. | TEST-12 |
+| ISS-127 | P1 (FIXED 2026-12-17) | Event history and audit details exposed synthetic credentials. | Option 43 verified masked new audit records, controller history and dashboard exports, and checked controller logs. Historical files and raw forensic bundles remain sensitive. | TEST-10 |
+| ISS-126 | P1 (FIXED 2026-12-17) | The scaler could act on stale ownership or limits after a slow metrics call. | Option 43 on kind verified blocked audits and unchanged Deployments for HPA scale-up, scale-down and a lowered policy ceiling. HPA creation and Deployment patching remain separate operations. | TEST-05 |
+| ISS-133 | P2 (FIXED 2026-12-17) | Recent logs alone could miss evidence after long gaps. | Regression tests for clock drift and log reconciliation passed. Option 49 found all injected incidents without a log rescan. | TEST-12 |
+| ISS-132 | P1 (FIXED 2026-12-17) | The Slack fixture returned HTTP 201 and counted the attempted POST as successful even though the client requires 200. | TestDeliveryOutageAndRecovery now checks client errors and an HTTP 200 response. TestSafetyDelivery checks timeout and successful recovery. Both passed under the race detector. | TEST-09 |
+| ISS-131 | P0 (FIXED 2026-12-17) | HTTP approvals could reach the queue on a standby after routing. | TestApprovalsAdapter reproduced the stale request. It now returns a conflict. TestExpiredTermLeavesApprovalPending verified the successor can claim the repair. Both passed under the race detector. | TEST-01 |
+| ISS-130 | P1 (FIXED 2026-12-17) | Shell assignment reused an already decided approval ID. | Explicit arguments in 60c9bab passed the signed request regression and full Helm run. One original Job, refused replay and stored approver confirmed after failover. | TEST-02 |
+| ISS-125 | P0 (FIXED 2026-12-17) | Out-of-scope approvals returned a generic stale-target reason. | TEST-02 on kind confirmed the denial reason, no revoked Job and exactly one fresh Job after scope restoration. | TEST-02 |
+| ISS-124 | P0 (FIXED 2026-12-17) | An old replica could let the next Deployment restart before the new one was ready. | The surge regression passed offline. REL-01 and REL-05 passed on kind. The third workload stayed unchanged during the stall. | TEST-07 |
+| ISS-129 | P0 (FIXED 2026-12-17) | A standby discarded the ConfigMap change before takeover. | The existing standby resumed a matching ConfigMap rollout on kind. REL-06 verified a single revision per Deployment. Cold replacement and Secret handover remain outside this test. | TEST-07 |
+| ISS-128 | P1 (FIXED 2026-12-16) | A shared Deployment received two patches for overlapping ConfigMap and Secret edits. | Change 41aa77f combined both hashes. REL-08 verified both values with one generation change on kind. | TEST-07 |
 | ISS-123 | P0 High (FIXED 2026-12-16) | The original crashloop policy prohibited restarts and could mask a dry-run regression. | A permitted preview and a policy refusal now require different audit decisions. A separate permitted repair must delete its fixture. [Local kind evidence](../docs/plans/PLAN-008-e2e-safety.md#evidence) | [PLAN-008](../scripts/e2e-safety.sh) |
 | ISS-122 | P1 Medium (FIXED 2026-12-16) | The source chart defaults to an older image. The release workflow now pins the published digest in the chart artifact. Helm returned before the node was ready, so verification now waits for both rollouts and all pods. | [Clean install](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714104052) verified the signature and both live roles against the digest. | [Verifier](../scripts/verify-release.sh), [artifact](STATUS.md#verified-release) |
 | ISS-119 | P1 Medium (FIXED 2026-12-15) | Synthetic backlog checks passed on 2026-12-15. Real API pressure, resource use and failover recovery remain unmeasured. | Measured 60 persistent findings in 30 minutes at 10.00 status updates per second. Detection p95 was 4.46 ms. Leader and watcher recovery took 15.00 and 15.01 seconds respectively. Pod identities and specs were unchanged. [Scale log](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49597934729/job/152732923933) | [Burst test](../internal/kube/watch_queue_test.go), [validation plan](STATUS.md#scale-validation) |

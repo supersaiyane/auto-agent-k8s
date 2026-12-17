@@ -325,7 +325,7 @@ These do not become variables; they change what the chart renders.
 | Helm value | Default | Effect |
 | --- | --- | --- |
 | `image.digest` | empty | Pins the image as `repository@digest`; `image.tag` is then ignored (CLAUDE.md constraint 11). Set it in production |
-| `image.repository`, `image.tag`, `image.pullPolicy` | `ghcr.io/supersaiyane/auto-agent-k8s`, `1.1.0`, `IfNotPresent` | Agent image |
+| `image.repository`, `image.tag`, `image.pullPolicy` | `ghcr.io/supersaiyane/auto-agent-k8s`, `1.2.0`, `IfNotPresent` | Agent image |
 | `namespace` | empty: the release namespace (`helm -n auto-agent`) | Namespace the agent, ConfigMap and Secret live in; never watched |
 | `priorityClassName` | `system-node-critical` | Keeps the agent scheduled under node pressure |
 | `initImage` | `busybox:1.36` pinned by digest | Init container that chowns the log directory |

@@ -20,7 +20,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	eventsvc "github.com/supersaiyane/auto-agent-k8s/internal/events"
 	"github.com/supersaiyane/auto-agent-k8s/internal/obs"
+	"github.com/supersaiyane/auto-agent-k8s/internal/policy"
 )
 
 const agentNS = "agent"
@@ -521,5 +523,46 @@ func TestApprovals_AStepThatChangesNothingWritesNothing(t *testing.T) {
 	}
 	if got := writes(); got != before {
 		t.Fatalf("a proposal that changes nothing must not write: %d writes", got-before)
+	}
+}
+
+// TEST-02: revocation must still apply to a durable request on a new controller.
+func TestApprovals_RevokeScopeWhilePending(t *testing.T) {
+	ctx := context.Background()
+	h := storedHarness(t, testHPA())
+	id := queuedFix(t, h, hpaFinding(h.deps).Proposal)
+	original := h.deps.Policies
+	h.deps.Policies = policy.Static(h.deps.Policy().WithFixOverride([]string{}))
+	client := h.deps.Client.(*fake.Clientset)
+	client.ClearActions()
+	msg, err := ApproveFix(ctx, h.deps, id, approver)
+	if !errors.Is(err, ErrApprovalStale) || maxReplicas(t, h) != 4 {
+		t.Fatalf("scope revocation: %q %v", msg, err)
+	}
+	for _, a := range client.Actions() {
+		if a.GetResource().Resource == "horizontalpodautoscalers" && a.GetVerb() != "get" {
+			t.Fatalf("unexpected HPA request: %s", a.GetVerb())
+		}
+	}
+	audited := false
+	for _, e := range h.rec.Recent(50) {
+		if e.Type == eventsvc.Audit && e.Workload == "deployment/web" && e.Result == "blocked" && strings.Contains(e.Message, "outside the fix scope") {
+			audited = true
+		}
+	}
+	if !audited {
+		t.Fatal("missing scope denial in audit")
+	}
+	h.deps.Policies = original
+	restart(h)
+	if _, err := ApproveFix(ctx, h.deps, id, approver); !errors.Is(err, ErrApprovalDecided) || maxReplicas(t, h) != 4 {
+		t.Fatalf("stale replay: %v", err)
+	}
+	fresh := queuedFix(t, h, hpaFinding(h.deps).Proposal)
+	if fresh == id {
+		t.Fatal("reused consumed approval")
+	}
+	if msg, err := ApproveFix(ctx, h.deps, fresh, approver); err != nil || maxReplicas(t, h) != 6 {
+		t.Fatalf("fresh proposal: %s %v", msg, err)
 	}
 }

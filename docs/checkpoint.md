@@ -79,12 +79,20 @@
 | 2026-12-16 | ISS-122 | Fixed | Wait for each role before comparing the signed digest. The downloaded release chart passed a fresh install. | [Verified release](../tasks/STATUS.md#verified-release) |
 | 2026-12-16 | v1.1.0 | Staging in dry-run | Release packaging, staging checks and implementation status. Future development deferred. | [Release instructions](releases/v1.1.0.md), [plans](plans/README.md) |
 | 2026-12-16 | ISS-123 | Fixed | Local kind confirmed each safety decision and pod state. The runner removed the disposable cluster. | [PLAN-008 evidence](plans/PLAN-008-e2e-safety.md#evidence) |
+| 2026-12-16 | Project pause | Deferred | Consolidated staging, safety tests and development proposals in the existing tracker. | [Resume here](../tasks/ISSUES.md#open-work) |
+
+[TEST-07](../tasks/ISSUES.md#reloader-e2e-tests) 10/10 reloader cases passed across local kind runs through 2026-12-17. CI confirmation is pending.
+
+On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documentation) to the backlog. Start with the existing wiki and map features to instructions before filling gaps.
 
 ## Next action
 
-Review the [remaining safety scenarios](plans/PLAN-008-e2e-safety.md#follow-up-coverage).
-For v1.1.0, start a supervised
-dry-run pilot using the [verified release](../tasks/STATUS.md#verified-release)
-and the [upgrade checklist](GUIDE.md#45-upgrade-and-uninstall). Check event
-quality, resource usage and proposed actions against representative workloads.
-Keep node remediation off during the pilot. See [planned features](../README.md#upcoming-features).
+Option 52 passed on 2026-12-17 with measured queue p95 at most 0.1 ms. TEST-12 closed with owner acceptance for the local profile. STG-01 needs a designated Linux AMD64 environment and operator. DOC-06 needs an unaided reader report.
+
+Option 51 passed 16/16 suites on 2026-12-17. See [STATUS](../tasks/STATUS.md) for host evidence. Use option 49 alone for a performance baseline. ISS-134 closed after the corrected option 52 run.
+
+DOC-06 passed offline checks and 3/3 live option 50 paths on 2026-12-17. All disposable clusters were removed. Record the [unaided reader trial](wiki/20-contributing.md#first-time-reader-trial) before closure.
+
+Release v1.2.0 is authorized. The [backlog](../README.md#upcoming-features) is on hold. When staging resumes, use [STG-01](../tasks/ISSUES.md#staging-and-rollout)
+for the supervised dry-run pilot. [TEST-02](../tasks/ISSUES.md#safety-and-reliability-tests) passed on 2026-12-17. The Helm rerun closed ISS-130. Option 43 closed ISS-126 and ISS-127. ISS-131 closed on 2026-12-17 after the standby regression passed. TEST-01 passed on kind on 2026-12-17. TEST-03 passed on kind on 2026-12-17. TEST-06 passed on kind on 2026-12-17. TEST-04 passed on 2026-12-17 with one escalation and a healthy Deployment after rollback. Check the reloader job in release CI for TEST-07. TEST-08 passed on 2026-12-17 for PVC requests. Driver capacity checks remain for staging. ISS-132 closed after the corrected Slack fixture passed. TEST-09 passed on kind with local receivers on 2026-12-17. TEST-11 passed with snapshot recovery on 2026-12-17. TEST-13 recorded the local ARM64 matrix. Option 49 passed the isolated synthetic soak on 2026-12-17 and closed ISS-133. TEST-14 has a measured local baseline and modelled runner budget in PLAN-008. Keep options 6 and 49 manual pending a decision. The
+[development roadmap](../tasks/ISSUES.md#development-roadmap) remains deferred.

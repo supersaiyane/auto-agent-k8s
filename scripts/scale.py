@@ -2,6 +2,7 @@
 import concurrent.futures
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -9,6 +10,10 @@ from datetime import datetime
 import time
 import urllib.request
 
+PORT = int(os.environ.get("SCALE_PROXY_PORT", "18085"))
+CLUSTER = os.environ.get("SCALE_CLUSTER", "agent-scale")
+if not 1 <= PORT <= 65535 or not re.fullmatch(r"agent-scale(-[a-f0-9]{10})?", CLUSTER):
+    raise SystemExit("invalid scale cluster or proxy port")
 AGENT = "/api/v1/namespaces/auto-agent/pods"
 PODS = "/api/v1/namespaces/scale-test/pods"
 LEASE = "/apis/coordination.k8s.io/v1/namespaces/auto-agent/leases/auto-agent-leader"
@@ -28,7 +33,7 @@ def patch():
 def api(path, method="GET", body=None, raw=False):
     data = json.dumps(body).encode() if body is not None else None
     mime = "application/merge-patch+json" if method == "PATCH" else "application/json"
-    req = urllib.request.Request("http://127.0.0.1:18085" + path, data,
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}" + path, data,
                                  {"Content-Type": mime}, method=method)
     with urllib.request.urlopen(req, timeout=10) as r:
         return r.read().decode() if raw else json.load(r)
@@ -62,7 +67,8 @@ def watcher_metrics(name):
                 values = [x for x in r.read().decode().splitlines() if x.startswith("auto_agent_watcher_")]
             if len(values) < 2:
                 raise RuntimeError(f"missing watcher counters for {name}")
-            print(name, values)
+            print(name, [v for v in values if "_queue_seconds_" not in v])
+            return values
         finally:
             proc.terminate()
 
@@ -74,6 +80,28 @@ def api_counts():
         raise RuntimeError("API request counters missing")
     return [sum(float(line.split()[-1]) for line in samples if field in line)
             for field in ("", 'code="429"')]
+
+
+def log_time(stamp):
+    # Python 3.9 needs exactly six fractional digits for RFC3339 microseconds.
+    seconds, _, fraction = stamp.rstrip("Z").partition(".")
+    return datetime.fromisoformat(seconds + "." + (fraction + "000000")[:6] + "+00:00").timestamp()
+
+
+def check_clock(elapsed, wall):
+    if abs(wall - elapsed) > 10:
+        raise RuntimeError(f"clock discontinuity: active={elapsed:.1f}s wall={wall:.1f}s. Repeat without host sleep.")
+
+
+def collect_findings(ready, found, full=False):
+    window = "" if full else "&sinceSeconds=90"
+    for name, pod in ready.items():
+        if pod["metadata"]["labels"]["app"] != "auto-agent":
+            continue
+        logs = api(f"{AGENT}/{name}/log?container=agent&timestamps=true{window}", raw=True)
+        for stamp, key in re.findall(r"(?m)^(\S+) .*CrashLoopBackOff detected on scale-test/(load-\d+) ", logs):
+            detected = log_time(stamp)
+            found[key] = min(found.get(key, detected), detected)
 
 
 def measure():
@@ -88,6 +116,7 @@ def measure():
     sent = {}
     restart = {}
     before = api_counts()
+    wall_start = time.time()
     start = time.monotonic()
     for tick in range(18000):
         time.sleep(max(0, start + tick / 10 - time.monotonic()))
@@ -107,6 +136,7 @@ def measure():
             api(AGENT + "/" + victim, "DELETE", {"gracePeriodSeconds": 5})
         if tick % 100:
             continue
+        check_clock(time.monotonic() - start, time.time() - wall_start)
         ready = agents()
         active = api(LEASE)["spec"].get("holderIdentity")
         for victim, then in list(restart.items()):
@@ -116,11 +146,7 @@ def measure():
             if active in ready and active != victim and victim not in ready and len(ready) == 4:
                 print("recovered", victim, elapsed)
                 del restart[victim]
-        for n, pod in ready.items():
-            if pod["metadata"]["labels"]["app"] == "auto-agent":
-                logs = api(f"{AGENT}/{n}/log?container=agent&timestamps=true&sinceSeconds=90", raw=True)
-                for stamp, key in re.findall(r"(?m)^(\S+) .*CrashLoopBackOff detected on scale-test/(load-\d+) ", logs):
-                    found.setdefault(key, datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
+        collect_findings(ready, found)
         if tick % 600 == 0 and not restart:
             for host in hosts:
                 stats = api(f"/api/v1/nodes/{host}/proxy/stats/summary")
@@ -135,11 +161,17 @@ def measure():
                     watcher_metrics(n)
             print("updates", tick+1, "findings", len(found), "peak bytes", peak)
     elapsed = time.monotonic() - start
+    check_clock(elapsed, time.time() - wall_start)
+    if sent.keys() - found.keys():
+        print("rechecking available watcher logs for", sorted(sent.keys() - found.keys()))
+        collect_findings(agents(), found, full=True)
     after = api_counts()
     print("cluster requests/s", (after[0]-before[0])/elapsed, "HTTP 429", after[1]-before[1])
     final = {p["metadata"]["name"]: (p["metadata"]["uid"], p["spec"]) for p in api(PODS)["items"]}
     if final != original or restart or sent.keys() != found.keys() or not peak:
-        raise RuntimeError(f"changed workload, incomplete recovery or metrics, missing {sent.keys()-found.keys()}")
+        raise RuntimeError(f"workload changed={final != original}, recovering={sorted(restart)}, "
+                           f"memory sampled={bool(peak)}, missing={sorted(sent.keys()-found.keys())}, "
+                           f"unexpected={sorted(found.keys()-sent.keys())}")
     delays = sorted(found[k] - v for k, v in sent.items())
     p95 = delays[math.ceil(len(delays)*0.95)-1]
     print("seconds", elapsed, "updates/s", 18000/elapsed, "detection p95", p95, "findings", len(delays))
@@ -152,7 +184,7 @@ if __name__ == "__main__":
         patch()
         sys.exit()
     hosts = sorted(p["metadata"]["name"] for p in api("/api/v1/nodes")["items"])
-    if hosts != ["agent-scale-control-plane", "agent-scale-worker"]:
+    if hosts != [CLUSTER + "-control-plane", CLUSTER + "-worker"]:
         raise SystemExit("requires the dedicated agent-scale cluster")
     api("/api/v1/namespaces", "POST", dict(apiVersion="v1", kind="Namespace", metadata=dict(name="scale-test")))
     for host in hosts:

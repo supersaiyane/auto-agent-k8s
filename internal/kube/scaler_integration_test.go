@@ -733,3 +733,50 @@ func TestMemoryBumpGitOps(t *testing.T) {
 		t.Fatalf("outside fix mode: %q", msg)
 	}
 }
+
+// TEST-05: ownership or limits may change during a slow metrics request.
+type changingMetrics struct {
+	mockMetrics
+	change func()
+}
+
+func (m *changingMetrics) AvgDeploymentCPU(context.Context, *appsv1.Deployment, string) (float64, error) {
+	m.change()
+	return m.cpu, nil
+}
+
+func TestScaleRechecksAfterMetrics(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cpu  float64
+	}{{"hpa-up", .9}, {"hpa-down", .1}, {"new-ceiling", .9}} {
+		t.Run(tc.name, func(t *testing.T) {
+			deps, kc := newTestDeps(t)
+			apiDeployment(t, kc, 3, nil)
+			called := false
+			deps.Metrics = &changingMetrics{mockMetrics: mockMetrics{cpu: tc.cpu}, change: func() {
+				called = true
+				if tc.name == "new-ceiling" {
+					deps.CRDStore.Update("default", []crd.Policy{crdPolicy("api", func(p *crd.Policy) {
+						p.Scale = crd.ScaleConfig{Enabled: true, MaxReplicas: 3}
+					})})
+					return
+				}
+				hpa := testHPA()
+				hpa.Spec.ScaleTargetRef.Name = "api"
+				if _, err := kc.AutoscalingV2().HorizontalPodAutoscalers("default").Create(context.Background(), hpa, metav1.CreateOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			}}
+			EvaluateAndScale(context.Background(), deps)
+			if !called || apiReplicas(t, kc) != 3 {
+				t.Fatal("scaled with a stale decision")
+			}
+			for _, action := range kc.Actions() {
+				if action.GetVerb() == "patch" && action.GetResource().Resource == "deployments" {
+					t.Fatal("competing replica patch")
+				}
+			}
+		})
+	}
+}

@@ -104,7 +104,8 @@ var allowedGlobals = map[string]string{
 	"internal/metrics/provider.go:unsafePromQL":           "compiled regexp",
 	"internal/obs/apierrors.go:warnedForbidden":           "process-wide warn-once cache for forbidden reads; safe for concurrent use",
 	"internal/obs/metrics.go:*":                           "Prometheus collectors, registered once per process by design",
-	"internal/redact/redact.go:rules":                     "read-only redaction rules",
+	"internal/redact/redact.go:credentialRules":           "read-only credential redaction rules",
+	"internal/redact/redact.go:personalRules":             "read-only personal redaction rules",
 	"internal/webhook/validator.go:scheme":                "decoder scheme, built once",
 	"internal/webhook/validator.go:codecs":                "decoder factory, built once",
 }

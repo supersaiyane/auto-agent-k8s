@@ -35,7 +35,7 @@ done
 chmod +x "$tmp"/*
 export PATH="$tmp:$PATH"
 errors=0
-for script in scripts/e2e-kind.sh scripts/e2e-raw.sh scripts/e2e-safety.sh; do
+for script in scripts/e2e-kind.sh scripts/e2e-raw.sh scripts/e2e-safety.sh scripts/e2e-reloader.sh scripts/e2e-recovery.sh scripts/e2e-parallel-cluster.sh scripts/e2e-wiki.sh scripts/e2e-workload.sh; do
   for scenario in collision unavailable failed-create downstream keep replaced; do
     : > "$TRACE"
     echo untouched > "$tmp/user-config"
@@ -66,16 +66,24 @@ delete cluster --name demo"; fi
     fi
   done
 done
-# Exercise the success path without running either workload.
-for scenario in success failed-delete; do
+# Exercise both creation paths without running a workload.
+export TMP_CONFIG="$tmp/node config.yaml"
+for scenario in success configured failed-delete; do
   : > "$TRACE"
   result=0
   KEEP=0 SCENARIO=$scenario KUBECONFIG="$tmp/user-config" "${TEST_SHELL:-sh}" -eu <<'RUN' || result=$?
 . ./scripts/e2e-cluster.sh
 log() { echo "$*"; }
 fail() { echo "$*" >&2; exit 1; }
-create_test_cluster
+if [ "$SCENARIO" = configured ]; then
+  create_test_cluster_with_config "$TMP_CONFIG"
+else
+  create_test_cluster
+fi
 RUN
+  if [ "$scenario" = configured ]; then
+    grep -Fx "create cluster --name demo --wait 120s --config $TMP_CONFIG" "$TRACE" >/dev/null
+  fi
   expected_status=0
   if [ "$scenario" = failed-delete ]; then expected_status=1; fi
   if [ "$result" != "$expected_status" ] || [ "$(tail -n 1 "$TRACE")" != "delete cluster --name demo" ]; then

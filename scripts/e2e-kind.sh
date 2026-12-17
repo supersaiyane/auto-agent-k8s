@@ -312,7 +312,8 @@ helm upgrade auto-agent "$CHART" --kube-context "$CTX" -n "$NS_AGENT" --reuse-va
 k -n "$NS_AGENT" rollout restart deployment/auto-agent-controller >/dev/null
 k -n "$NS_AGENT" rollout status deployment/auto-agent-controller --timeout 120s >/dev/null
 k -n "$NS_AGENT" patch configmap auto-agent-config --type merge -p '{"data":{"AUTO_MODE":"fix"}}' >/dev/null
-for cron in approve-demo approve-stale; do
+create_missed_cron() {
+cron=$1
 k -n "$NS_TEST" create cronjob "$cron" --image=busybox:1.36 --schedule='0 0 1 1 *' -- sh -c 'echo ran' >/dev/null
 CJ_UID=$(k -n "$NS_TEST" get cronjob "$cron" -o jsonpath='{.metadata.uid}')
 NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -337,7 +338,8 @@ count: 1
 source:
   component: cronjob-controller
 YAML
-done
+}
+for name in approve-demo approve-stale approve-revoked; do create_missed_cron "$name"; done
 leader() { k -n "$NS_AGENT" get lease auto-agent-leader -o jsonpath='{.spec.holderIdentity}'; }
 # After the restart the lease can still name a pod that is shutting down;
 # wait for a holder that is a Ready pod.
@@ -358,7 +360,7 @@ k -n "$NS_AGENT" port-forward "pod/$LEADER" 18120:8080 >/dev/null 2>&1 &
 PF=$!
 sleep 3
 pending_id() {
- curl -s -H 'Authorization: Bearer e2e-token' http://127.0.0.1:18120/api/approvals \
+ curl -s -H 'Authorization: Bearer e2e-token' "http://127.0.0.1:${2:-18120}/api/approvals" \
   | python3 -c '
 import json, sys
 try:
@@ -369,15 +371,17 @@ print(next((a["id"] for a in items if a["workload"] == "cronjob/"+sys.argv[1] an
 }
 APPROVAL_ID=""
 STALE_ID=""
+REVOKED_ID=""
 deadline=$(( $(date +%s) + 120 ))
 while [ "$(date +%s)" -lt "$deadline" ]; do
  APPROVAL_ID=$(pending_id approve-demo)
  STALE_ID=$(pending_id approve-stale)
- if [ -n "$APPROVAL_ID" ] && [ -n "$STALE_ID" ]; then break; fi
+ REVOKED_ID=$(pending_id approve-revoked)
+ if [ -n "$APPROVAL_ID" ] && [ -n "$STALE_ID" ] && [ -n "$REVOKED_ID" ]; then break; fi
  sleep 5
 done
 kill "$PF" 2>/dev/null || true
-if [ -z "$APPROVAL_ID" ] || [ -z "$STALE_ID" ]; then fail "missing CronJob approval within 120s"; fi
+if [ -z "$APPROVAL_ID" ] || [ -z "$STALE_ID" ] || [ -z "$REVOKED_ID" ]; then fail "missing CronJob approval within 120s"; fi
 k -n "$NS_TEST" delete cronjob approve-stale --wait >/dev/null
 k -n "$NS_TEST" create cronjob approve-stale --image=busybox:1.36 --schedule='0 0 1 1 *' -- sh -c 'echo replacement' >/dev/null
 STORED=$(k -n "$NS_AGENT" get configmap auto-agent-approvals -o jsonpath='{.data.queue\.json}')
@@ -403,7 +407,8 @@ log "leader moved from $LEADER to $NEW_LEADER; approval $APPROVAL_ID is still pe
 
 # A signed Slack Approve press, exactly as Slack sends it.
 slack_press() {
-	PAYLOAD="{\"type\":\"block_actions\",\"user\":{\"id\":\"$APPROVER_ID\",\"username\":\"e2e\"},\"actions\":[{\"action_id\":\"approve_fix\",\"value\":\"$APPROVAL_ID\"}]}"
+	# Pass the target explicitly. macOS sh retains assignments prefixed to functions.
+	PAYLOAD="{\"type\":\"block_actions\",\"user\":{\"id\":\"$APPROVER_ID\",\"username\":\"e2e\"},\"actions\":[{\"action_id\":\"approve_fix\",\"value\":\"${1:?missing approval ID}\"}]}"
 	BODY="payload=$(printf '%s' "$PAYLOAD" | python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.stdin.read(), safe=""))')"
 	TS=$(date +%s)
 	SIG="v0=$(printf 'v0:%s:%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$SIGNING_SECRET" | sed 's/^.* //')"
@@ -412,16 +417,50 @@ slack_press() {
 		http://127.0.0.1:18121/api/slack/actions
 }
 jobs_made() { k -n "$NS_TEST" get jobs --no-headers 2>/dev/null | grep -c '^approve-demo-manual-' || true; }
-PRESS=$(slack_press)
+# TEST-02: revoke writes after the proposal survives a leadership change.
+SCOPE_URL=http://127.0.0.1:18121/api/scope
+[ "$(put_scope '{"fixNamespaces":[],"confirm":[]}')" = 204 ] || fail "cannot revoke approval scope"
+wait_scope_log "is now [] (dashboard choice: true)" || fail "scope revocation did not converge"
+slack_press "$REVOKED_ID" >/dev/null
+curl -fsS -H 'Authorization: Bearer e2e-token' 'http://127.0.0.1:18121/api/events?limit=500&type=audit' |
+  python3 -c '
+import json,sys
+sys.exit(0 if any(e.get("workload") == "cronjob/approve-revoked" and
+    e.get("result") == "blocked" and "outside the fix scope" in e.get("message", "")
+    for e in json.load(sys.stdin)) else 1)' || fail "missing scope denial audit"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer e2e-token' -X DELETE "$SCOPE_URL")
+[ "$CODE" = 204 ] || fail "scope restoration failed"
+wait_scope_log "is now [default] (dashboard choice: false)" || fail "scope restoration did not converge"
+slack_press "$REVOKED_ID" >/dev/null
+# A pending request from before revocation cannot prove new proposals work.
+create_missed_cron approve-fresh
+deadline=$(( $(date +%s) + 120 ))
+FRESH_ID=""
+while [ "$(date +%s)" -lt "$deadline" ]; do
+ FRESH_ID=$(pending_id approve-fresh 18121)
+ [ -n "$FRESH_ID" ] && break
+ sleep 3
+done
+[ -n "$FRESH_ID" ] && [ "$FRESH_ID" != "$REVOKED_ID" ] || fail "no fresh approval after restoring scope"
+FRESH_RESPONSE=$(slack_press "$FRESH_ID")
+printf '%s' "$FRESH_RESPONSE" | grep -q 'started job approve-fresh-manual-' || fail "fresh approval did not apply"
+slack_press "$FRESH_ID" >/dev/null
+PRESS=$(slack_press "$APPROVAL_ID")
+printf '%s' "$PRESS" | grep -q 'started job approve-demo-manual-' || fail "original approval did not start the demo Job"
 sleep 3
 FIRST=$(jobs_made)
-REPLAY=$(slack_press)
+REPLAY=$(slack_press "$APPROVAL_ID")
+printf '%s' "$REPLAY" | grep -Fq "Approval $APPROVAL_ID was not applied: approval already decided" || fail "original replay was not refused"
 sleep 3
 SECOND=$(jobs_made)
-STALE_RESPONSE=$(APPROVAL_ID="$STALE_ID" slack_press)
+STALE_RESPONSE=$(slack_press "$STALE_ID")
 echo "$STALE_RESPONSE" | grep -q "approval target changed" || fail "replacement was not refused: $STALE_RESPONSE"
 JOBS=$(k -n "$NS_TEST" get jobs -o name)
+case "$JOBS" in *job.batch/approve-revoked-manual-*) fail "revoked approval created a job" ;; esac
 case "$JOBS" in *job.batch/approve-stale-manual-*) fail "stale approval created a job" ;; esac
+FRESH_COUNT=$(printf '%s\n' "$JOBS" | awk '/^job[.]batch\/approve-fresh-manual-/ {n++} END {print n+0}')
+[ "$FRESH_COUNT" = 1 ] || fail "fresh approval and replay created $FRESH_COUNT jobs"
+log "PASS TEST-02: scope denial audited, revoked replay refused, fresh approval created one job after restoration"
 log "new leader refused the replaced CronJob (ISS-115)"
 kill "$PF" 2>/dev/null || true
 k -n "$NS_AGENT" patch configmap auto-agent-config --type merge -p '{"data":{"AUTO_MODE":"dry-run"}}' >/dev/null
@@ -433,7 +472,7 @@ k -n "$NS_TEST" get jobs | grep -E 'NAME|approve-demo' || true
 STORED=$(k -n "$NS_AGENT" get configmap auto-agent-approvals -o jsonpath='{.data.queue\.json}')
 echo "$STORED" | python3 -c "import json,sys; r=[a for a in json.load(sys.stdin) if a['id']=='$APPROVAL_ID'][0]; sys.exit(0 if (r['state'],r.get('by'),r.get('result'))==('approved','slack:$APPROVER_ID','applied') else 1)" \
 	|| fail "stored approval is not approved and applied: $STORED"
-k -n "$NS_TEST" delete cronjob approve-demo approve-stale >/dev/null   # its Jobs go with it (owner references)
+k -n "$NS_TEST" delete cronjob approve-demo approve-stale approve-revoked approve-fresh >/dev/null   # its Jobs go with it (owner references)
 log "approved on the new leader: one job made, the replay refused, the ConfigMap records who approved"
 AGENT_POD="$NEW_LEADER"
 

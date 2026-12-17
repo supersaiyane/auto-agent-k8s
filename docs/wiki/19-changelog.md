@@ -1,14 +1,34 @@
 # Changelog
 
-Generated from git history on 2026-10-12 by `make changelog`. Counts are
+Generated from git history on 2026-12-17 by `make changelog`. Counts are
 measured with `git rev-list --count --no-merges`; nothing here is written by
 hand. Releases are the git tags `v*`.
+
+Development history through 9055ea5. Release preparation and merge commits are excluded.
+
+## v1.2.0
+
+Reload readiness, guarded scaling, approval audits, redaction, queue timing and the local test menu. See [release notes](../releases/v1.2.0.md).
+
+78 commits, 2026-12-16 to 2026-12-17. By type: 9 docs, 5 test, 1 fix.
+
+## v1.1.0
+
+Shared policy budgets, fresh approval checks, watcher recovery and signed packages. See [release notes](../releases/v1.1.0.md).
+
+5 commits, 2026-12-15 to 2026-12-16. By type: 1 release, 1 docs.
+
+## v1.0.1
+
+License and documentation updates.
+
+1 commits, 2026-10-13 to 2026-10-13. By type: 1 docs.
 
 ## v1.0.0 (2026-10-12)
 
 Everything after PR #2: watch scope and fix scope (ADR-002), the Settings tab, the read-only terminal (PLAN-003), network checks, config reload, escalation, live GitOps, the image mirror, durable approvals (ADR-003), 95 percent coverage with mutation testing (PLAN-004), and every issue closed.
 
-54 commits, 2026-10-08 to 2026-10-12. By type: 20 docs, 15 feat, 11 fix, 8 test.
+55 commits, 2026-10-08 to 2026-10-12. By type: 21 docs, 15 feat, 11 fix, 8 test.
 
 - `d68b9a7` docs: PLAN-003 read-only terminal, after PLAN-002 phase 13
 - `c3e88c4` feat: separate watch scope and fix scope (PLAN-002 11.8 step 1)
@@ -64,6 +84,7 @@ Everything after PR #2: watch scope and fix scope (ADR-002), the Settings tab, t
 - `f6e2772` fix: incidents name the Deployment, not its ReplicaSet
 - `a7f163c` docs: project map and checkpoint for ISS-108
 - `34faafd` docs: tidy stale docs and rewrite the README for v1.0.0
+- `cc5aa47` docs: changelog for v1.0.0
 
 ## PR #2: PLAN-002 phases 8 to 11 (merged 2026-10-08)
 

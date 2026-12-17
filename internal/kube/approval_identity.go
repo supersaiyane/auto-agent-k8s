@@ -94,7 +94,14 @@ func liveObject(o metav1.Object, uid types.UID) bool {
 // Rebuild only after the queue has durably consumed the approval. An old
 // record with no identity cannot acquire one from a same-name replacement.
 func refreshApproval(ctx context.Context, d *Deps, m mutation) (mutation, error) {
-	if m.Fix == nil || m.Fix.UID == "" || !proposable(d.Policy(), m) {
+	if m.Fix == nil || m.Fix.UID == "" {
+		return mutation{}, ErrApprovalStale
+	}
+	pol := d.Policy()
+	if m.Namespace != "" && !pol.Fixable(m.Namespace) {
+		return mutation{}, fmt.Errorf("%w: namespace outside the fix scope", ErrApprovalStale)
+	}
+	if !proposable(pol, m) {
 		return mutation{}, ErrApprovalStale
 	}
 	ctx, cancel := context.WithTimeout(ctx, approvalApplyTimeout)

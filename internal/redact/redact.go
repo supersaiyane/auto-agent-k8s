@@ -16,7 +16,7 @@ type rule struct {
 
 // rules run in order. Earlier rules remove whole structures (key blocks, URL
 // credentials) so later, narrower rules do not see half of them.
-var rules = []rule{
+var credentialRules = []rule{
 	{regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`), "[redacted private key]"},
 	// scheme://user:password@host keeps the host. "***" is outside the email
 	// rule's character class, so the host is not then taken for an email.
@@ -28,14 +28,28 @@ var rules = []rule{
 	{regexp.MustCompile(`\bxox[abprs]-[A-Za-z0-9-]{10,}`), "[redacted slack token]"},
 	{regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{16,}`), "[redacted api key]"},
 	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`), "[redacted jwt]"},
+}
+
+// Outbound messages also remove contact and network identifiers.
+var personalRules = []rule{
 	{regexp.MustCompile(`\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b`), "[redacted email]"},
 	// The address goes, a following :port stays: it is usually the diagnosis.
 	{regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`), "[ipv4]"},
 }
 
+// Credentials masks known credential patterns in operator evidence.
+// Keep source addresses for the scope change audit.
+func Credentials(s string) string {
+	for _, r := range credentialRules {
+		s = r.re.ReplaceAllString(s, r.repl)
+	}
+	return s
+}
+
 // String returns s with secrets and personal data masked.
 func String(s string) string {
-	for _, r := range rules {
+	s = Credentials(s)
+	for _, r := range personalRules {
 		s = r.re.ReplaceAllString(s, r.repl)
 	}
 	return s

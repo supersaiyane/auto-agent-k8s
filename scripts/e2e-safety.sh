@@ -6,7 +6,7 @@ selected=${CASE:-all}
 log() { echo "safety: $*"; }
 fail() { echo "safety: FAIL: $*" >&2; exit 1; }
 case "$selected" in
-  all|dry-run|policy|scope|repair|rbac|corrupt|missing) ;;
+  all|review|dry-run|policy|scope|repair|rbac|corrupt|missing) ;;
   *) fail "unknown CASE=$selected" ;;
 esac
 
@@ -43,7 +43,7 @@ spec:
 POLICIES
 
 mode=fix
-case "$selected" in all|dry-run) mode=dry-run ;; esac
+case "$selected" in all|review|dry-run) mode=dry-run ;; esac
 helm install auto-agent charts/auto-agent --kube-context "kind-$CLUSTER" \
   -n auto-agent --create-namespace --skip-crds --wait --timeout 5m \
   --set image.repository=auto-agent --set image.tag=safety --set image.pullPolicy=Never \
@@ -65,6 +65,16 @@ kubectl --context "kind-$CLUSTER" -n auto-agent rollout status ds/auto-agent --t
     kill -0 "$pf" 2>/dev/null && [ "$(date +%s)" -lt "$deadline" ] || { cat "$test_dir/forward"; fail "port-forward unavailable"; }
     sleep 1
   done
+  if [ "$selected" = review ]; then
+    "$test_dir/check" -test.list '^TestKindReview$' | grep -qx TestKindReview || fail "missing review test"
+    k create namespace review-fixture
+    uid=$(k get namespace review-fixture -o jsonpath='{.metadata.uid}')
+    [ -n "$uid" ] || fail "missing review fixture identity"
+    REVIEW_UID="$uid" REVIEW_CLUSTER="$CLUSTER" SAFETY_PORT="$port" SAFETY_CASE=review \
+      "$test_dir/check" -test.run '^TestKindReview$' -test.v -test.timeout=3m
+    log "PASS review"
+    exit 0
+  fi
   for scenario in dry-run policy scope repair rbac corrupt missing; do
     [ "$selected" = all ] || [ "$selected" = "$scenario" ] || continue
     log "running $scenario"

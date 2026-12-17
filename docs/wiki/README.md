@@ -1,14 +1,17 @@
 # Auto-Agent Wiki
 
-**New here?** Start with the complete guide: [docs/GUIDE.md](../GUIDE.md) (concepts, local try-out, deploy, dashboard, API, operations, troubleshooting, architecture, development).
+**New here?** [Start with an example and choose a path](01-overview.md). For the full guide see [docs/GUIDE.md](../GUIDE.md) (concepts, local try-out, deploy, dashboard, API, operations, troubleshooting, architecture, development).
 
 For an existing installation, start with the [upgrade checklist](../GUIDE.md#45-upgrade-and-uninstall), [safety guide](05-safety.md) and [project status](../../tasks/STATUS.md).
 
+[Find a feature by symptom](23-feature-status.md#find-a-feature-by-symptom) or search the [detector list](04-detection.md).
+
 ## Getting Started
 1. [Overview](01-overview.md): What it is, architecture, feature summary
-2. [Quick Start](02-quickstart.md): Run a local trial
+2. [Choose an installation](02-quickstart.md) and [practice a failure](08-testing.md#practice-a-failure-safely).
 
 ## Configuration
+[Enable a feature on an installed cluster](24-enable-features.md) with verification and rollback.
 3. [Configuration Reference](03-configuration.md): All settings, modes, env vars
 4. [CRD Reference](17-crd-reference.md): AutoRemediationPolicy per-workload policies
 
@@ -19,14 +22,14 @@ For an existing installation, start with the [upgrade checklist](../GUIDE.md#45-
 
 ## Dashboard & APIs
 8. [Dashboard Guide](06-dashboard.md): points to GUIDE section 6
-9. [API Reference](16-api-reference.md): All 17 REST endpoints with examples
+9. [API Reference](16-api-reference.md): Routes and examples
 10. [Metrics & Alerting](18-metrics-alerting.md): Prometheus metrics, Grafana, alert rules
 
 ## Integrations
 11. [Integrations](07-integrations.md): Slack, LLM, GitOps, Jira, PagerDuty, Kubecost
 
 ## Operations
-12. [Deployment Guide](09-deployment.md): Standalone, Helm, Docker Compose
+12. [Deployment Guide](09-deployment.md): Raw manifests and deployment script
 13. [Cost Optimization](13-cost-optimization.md): Pricing sources, waste identification
 14. [Scaling for Production](14-scaling-production.md): 100+ nodes, tuning, HA
 15. [Security Hardening](15-security-hardening.md): RBAC, secrets, network policies

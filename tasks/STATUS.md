@@ -1,6 +1,65 @@
 # Status
 
-Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
+Updated 2026-12-17 for [v1.2.0](../docs/releases/v1.2.0.md). [Backlog and staging on hold](../README.md#upcoming-features). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
+
+**ISS-134** closed after the successful rerun on 2026-12-17. The first option 52 run recorded 36 policy writes and 18 conflict retries. It failed on pod comparison and the cluster was removed. The original check assumed the pod was bound at creation. The corrected runner checks the assigned node and rejects other changes. A regression covers replacement, reassignment and container edits.
+
+**TEST-12 local profile** on 2026-12-17. Option 52 adds a direct watcher queue histogram, recoverable faults and concurrent policy writes. Watcher race tests, cluster isolation and offline evidence checks passed. The host run passed with 3/3 faults detected and recovered on unchanged pods. Measured 111 queue observations with a p95 upper bound of 0.1 ms. Policy version 1264 retained 36 writes after 18 conflict retries. One reservation won and replay was denied. No HTTP 429 responses, watcher overflows or rescan retries were observed. Sampled peak working sets were 13.54 MiB per controller and 12.91 MiB per watcher. The disposable cluster was removed. TEST-12 closed on 2026-12-17 after the project owner accepted the local profile and limits. Staging remains separate.
+
+Option 52 log `/tmp/auto-agent-workload-v2.log` SHA-256 `d4ef3c5607872f52195b8385944c428d92af00cfb189a417d311095982fce542`.
+
+**Local batch** on 2026-12-17. Option 51 passed 16/16 suites in 1905 seconds on the host, including Chrome, mutation testing and all 10 reloader scenarios. Measured Go coverage was 95.1%. Logs confirm 15 disposable cluster removals.
+
+TEST-12 detected 60 incidents across 18,000 synthetic updates. Measured p95 detection latency was 8.96 ms. No HTTP 429 responses, watcher retries or overflows were observed. The reservation race had one winner and replay was refused. See option 52 for queue measurements.
+
+Summary `/tmp/auto-agent-all-1i2v547u/summary.txt` SHA-256 `8dbbe3e6d416f5ef3582e52111e08a3ce95a4e11bb5a25217a18794178b4e6ca`. Detailed soak log SHA-256 `0e039d68b784d33b1edbc1bf5d2090b270f02177677303cdc8d6cf18b17024b7`.
+
+**TEST-14** on 2026-12-17 has a [runtime and cost review](../docs/plans/PLAN-008-e2e-safety.md#test-14-runner-budget-and-release-checks). Additional runs remain manual pending a decision. Existing CI triggers are unchanged.
+
+**DOC-06** on 2026-12-17 passed offline checks and 3/3 live installation paths on Kubernetes v1.35.0 ARM64. Script, manual YAML and local Helm each reported both roles ready in dry-run, CrashLoopBackOff and a simulated deletion with unchanged pod UID and spec. All disposable clusters were removed. Helm uninstall left the namespace, leader Lease and CRD until cluster deletion. The unaided first-time reader trial remains open.
+
+Option 50 local image ID `sha256:8272ccb59eaf3696dd2ea4d441c28a71f8af89c28cbd5dddc006a1b6ad757fa6`. Log `/tmp/auto-agent-wiki.log` SHA-256 `c0e0f10dd4ac4c6ac0affb263e0b1cb084cbba8a38fe0dd1624393beded035fa`.
+
+**TEST-12** on 2026-12-17 missed load-56. The ledger race and controller and watcher recovery passed. The API reported no HTTP 429 responses. Resource sampling had long gaps. The cause of the missed finding remains unconfirmed. All 9 offline runner tests passed after ISS-133 changes. Option 49 passed on 2026-12-17. The synthetic run detected 60/60 incidents across 18,000 updates in 1799.9 seconds. Measured p95 detection latency was 9.08 ms. Controller and watcher recovery took 15.00 and 15.01 seconds. Sampled peak memory per controller and watcher was 27.37 and 18.92 MiB. No HTTP 429 responses, watcher overflows or retries were observed. The shared budget race had one winner and replay was refused. The cluster was removed. This earlier run measured end-to-end detection only.
+
+**TEST-11** passed on 2026-12-17. Helm returned to the candidate after a v1.0.1 rollback. The shared ledger was restored from the isolated dry-run snapshot. Review GUIDE section 4.5 before any real rollback.
+
+**Parallel validation** on 2026-12-17 uses option 48. Each suite has a dedicated cluster, log and result. No scheduled jobs or publication enabled.
+
+**TEST-09** on 2026-12-17 uncovered ISS-132. The regression now verifies the Slack client result. Offline checks and option 47 passed on kind with local receivers. Detection continued through the outage. Alerts and tickets recovered while Slack timed out. Each receiver accepted the new incident once after recovery. External delivery and replay of missed messages were outside this test.
+
+**TEST-08** passed 7 offline PVC cases under the race detector on 2026-12-17. The first kind run timed out binding the shrink and rejection fixtures. Offline checks passed with the revised binding wait. Option 46 passed all 7 cases on kind. The approved request changed to 3Gi. Other requests stayed at 2Gi. All replays were refused. The fixture has no backing disk. Physical growth remains unverified.
+
+**TEST-04** passed on kind on 2026-12-17. The denied rollback sent one escalation to the local receiver. The breaker blocked the next attempt after the deduplication window expired. The authorized client restored revision 1. Kubernetes confirmed one ready, updated and available replica before cleanup.
+
+**TEST-01** passed on kind on 2026-12-17. ISS-131 fixed. The successor read the claim while the result was pending and refused replay. The old term blocked further dispatch. One suspended Job, one reservation and one success audit remained.
+
+**TEST-03** passed on kind on 2026-12-17. An interrupted target read left zero reservations until a new approval succeeded. A lost creation response retained the reservation. The fresh request checked the live target and hit the hourly cap. Each case ended with one Job.
+
+**TEST-06** passed on kind on 2026-12-17. After two API conflicts the breaker blocked two attempts, including one after the conflict cleared. A second client observed the successful write after reset.
+
+[TEST-07](ISSUES.md#reloader-e2e-tests) 10/10 reloader cases passed across local kind runs through 2026-12-17. The e2e-reloader job must pass before image publication. Its first CI run is pending. All seven safety scenarios passed. The disposable clusters were removed.
+
+[User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
+
+**ISS-124** closed after REL-01 and REL-05 confirmed sequential rollout and recovery on kind.
+
+**TEST-02 and ISS-125** passed on kind on 2026-12-17. The denied request was audited. After scope restoration, its replay created no Job and a fresh approval created exactly one. **ISS-130** closed on the full Helm rerun. The original pending approval survived leader replacement, created one Job and refused replay. The ConfigMap recorded the approver. RBAC, webhook TLS and mirror checks passed. The runner removed its cluster.
+
+**ISS-128** closed locally after REL-08 confirmed one revision with both
+updated values. REL-10 passed synthetic Secret rotation and recovery.
+
+**ISS-126 and TEST-05** passed on kind on 2026-12-17. The scaler refused both directions after an HPA appeared and honored a lower maximum after CPU sampling. Each case recorded the expected refusal without changing the Deployment.
+
+**ISS-129** closed for takeover by an existing standby during a ConfigMap rollout. REL-06 verified one revision per Deployment. Cold replacement and Secret handover were not tested.
+
+**ISS-127 and TEST-10** passed on 2026-12-17. The [option 43 checks](../docs/plans/PLAN-008-e2e-safety.md#check-scaling-ownership-and-audit-exports)
+found the masked synthetic detail in both live exports and local audit JSONL.
+Controller logs contained no marker. Terminal, ticket and notification
+checks used offline fixtures. Historical files were not rewritten or audited.
+
+The [review register](ISSUES.md) records fixes and decisions. No review
+findings remain open. Staging and CI evidence are tracked separately.
 
 ## Changes since v1.0.0
 
@@ -16,7 +75,7 @@ Updated 2026-12-16 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 ### Verified release
 
-For v1.1.0, use [GitHub Releases](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.1.0)
+For v1.2.0, use [GitHub Releases](https://github.com/supersaiyane/auto-agent-k8s/releases/tag/v1.2.0)
 and the digest recorded in its `image.txt`. The prior [master run at acfa8b2](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49714416865)
 passed verification, mutation tests, both E2E paths, image publication and
 fresh installation. The digest below belongs only to its earlier baseline.
@@ -169,9 +228,17 @@ runs alongside Helm and raw tests and is required for image publication.
 
 ## Remaining work
 
-Start with a supervised dry-run pilot. The [tracker](ISSUES.md#open-work)
-records resolved findings. The [remaining scenarios](../docs/plans/PLAN-008-e2e-safety.md#follow-up-coverage)
-are separate from the [product roadmap](../README.md#upcoming-features).
+Backlog work is on hold as of 2026-12-17. The [project tracker](ISSUES.md#open-work) records
+the staging sequence, remaining safety tests and deferred development.
+STG-01 preflight on 2026-12-17 rendered the source chart locally with
+the example pilot namespace. The controller and watcher rendered in dry-run
+mode with an empty repair scope and ceiling, and node remediation disabled.
+The source chart used a tag. Verify the packaged chart, signed image digest,
+operator and target architecture before deployment. No staging cluster was
+changed.
+
+When staging resumes, start with STG-01. The [post-release CI run](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49724783989)
+confirmed the first PLAN-008 scenarios and clean installation.
 
 ## Historical implementation notes
 
@@ -359,3 +426,17 @@ Nothing pushed.
 
 - 2026-10-07: review of the repository, findings recorded as ISS-001 to
   ISS-021 in `tasks/ISSUES.md`; project rules adopted in `CLAUDE.md`.
+
+## Platform evidence on 2026-12-17
+
+Option 48 measured Kubernetes v1.35.0, linux/arm64, chart 1.1.0 and local image ID `sha256:0fc6c1a72586eb797f36ae2e795084bb9c6e4d5d0af7daf65066bbb4e97e70ef`. Both agent roles became ready. The Helm test passed.
+
+| Target | Evidence | Limit |
+| --- | --- | --- |
+| Linux AMD64 | v1.2.0 release target. Local Go cross-build produced a static x86-64 executable. | Verify the signed image on the selected staging nodes. |
+| Linux ARM64 | Native kind install and Helm test passed with a matching local image. The cross-build passed. | The signed release and full safety matrix still need validation. |
+| Kubernetes v1.35.0 | [PLAN-008](../docs/plans/PLAN-008-e2e-safety.md#evidence) records seven earlier kind cases. | The clean install used ARM64. Earlier safety runs did not record the architecture. |
+
+For each platform run, record the server version, node OS and architecture,
+chart version and resolved image digest. Confirm a clean install, both roles
+ready and the safety suite passing before expanding the support matrix.

@@ -162,8 +162,8 @@ election, forbidden reads and cleanup. Look for `e2e: PASS` and
    reach port 8080. Add your ingress controller's namespace too if Slack
    callbacks come in through it.
 4. Select a verified image built from the same revision as your chart.
-   The source chart defaults to `1.1.0`. Prefer the
-   [release archive and verification steps](releases/v1.1.0.md)
+   The source chart defaults to `1.2.0`. Prefer the
+   [release archive and verification steps](releases/v1.2.0.md)
    for the signed digest. Check the platform before installing.
    Pin the registry digest in `image.digest`. It overrides `image.tag`.
    If the image job failed, do not assume `latest` contains this revision.
@@ -265,6 +265,11 @@ pressure conditions and any operator maintenance before restoring scheduling.
 An agent with node remediation disabled cannot uncordon a node. A missing
 marker does not mean a manually cordoned node is safe to uncordon.
 
+Before changing versions, pause repairs and record pending approval IDs,
+target UIDs and policy counters. Keep a private backup of the approval
+store, policy ledger, scope and Secrets. Record the chart revision and
+image digest. Keep tokens and raw backups out of test reports.
+
 For an upgrade, preserve your existing settings and secrets in the private
 values file. Set the verified digest and start in dry-run.
 
@@ -278,6 +283,21 @@ kubectl -n auto-agent get deployment/auto-agent-controller daemonset/auto-agent 
 Confirm both images match the chosen digest. Check the effective mode and
 scope again. If either differs from the plan, keep repairs paused and
 inspect the ConfigMap, saved scope and release values.
+
+The 2026-12-17 kind test confirmed that rolling back to v1.0.1 can remove the shared budget ConfigMap. Back up reservations before rollback. After returning to a compatible version, verify the ledger against the backup before enabling repairs.
+
+If the new version cannot read the queue or ledger, keep repairs paused.
+Preserve the failed state for diagnosis. Deploy the last compatible chart
+and verified digest with dry-run enforced and node remediation disabled.
+A Helm rollback can restore old repair settings. Inspect them first.
+If the store needs recovery, stop its writers and reconcile the backup
+against actions recorded since the snapshot. Never clear the ledger to
+bypass a read error. If the action history is uncertain, wait for the full
+policy window to expire before considering repairs.
+
+Check authentication, scope and counters again. Discard stale approvals
+and request fresh proposals for replaced targets. Keep repairs paused if
+you cannot account for a pending action.
 
 To remove the release, use `helm uninstall auto-agent -n auto-agent`.
 Uninstall can leave the leader Lease and cordoned nodes behind.
@@ -690,11 +710,20 @@ records what it would restart (Reloads tab, Dry run tab).
   updated in place by the kubelet, so it is not restarted; env vars,
   `envFrom` and `subPath` mounts are. Set `always` to restart anyway.
 - **One rollout per burst.** Edits within `reload.debounce` (10s) give one
-  restart.
+  restart per object. Concurrent edits in the namespace can delay dispatch
+  by up to one additional window. When both queues reach the same workload
+  together, one patch carries both hashes. Each source has its own record.
 - **One workload at a time.** The next waits until the previous is healthy.
   If one does not become healthy, the rest are skipped, that version is not
   pushed to it again, a `ConfigReloadFailed` finding is raised, and a
   stalled Deployment is rolled back by the stuck rollout check.
+- **Leader changes during a ConfigMap rollout.** A standby that observed
+  the edit keeps its version and changed key names for up to ten minutes
+  after debounce. It can resume at a Deployment still rolling out if its
+  source version, hash and references match. It waits for readiness before
+  proceeding. This recovery path does not cover Secrets, a simultaneous
+  controller restart or an already completed rollout. Check each consumer
+  after failover and review any that still need a restart.
 - **CronJobs** get the change in their job template, so the next run uses
   it; no extra run is started.
 - **Annotations.** Stakater Reloader's annotations work as they are

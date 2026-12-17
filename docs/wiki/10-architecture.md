@@ -104,6 +104,11 @@ eligible during pod saturation. A resolved or deleted pod can disappear
 before reconciliation. The queue is in memory and does not retain an
 event history.
 
+The `auto_agent_watcher_queue_seconds` histogram measures the interval
+between FIFO admission and dequeue. A duplicate update preserves the
+original timestamp. This excludes time waiting for a rescan, time spent
+in handlers and notification delivery. No workload names appear in labels.
+
 Monitor `auto_agent_watcher_overflow_total` for deferred updates and
 `auto_agent_watcher_retries_total` for keys resubmitted during rescans.
 These counters measure different units. The event forwarding buffer has

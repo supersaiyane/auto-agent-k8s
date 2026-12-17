@@ -1,4 +1,4 @@
-IMAGE ?= ghcr.io/supersaiyane/auto-agent-k8s:1.1.0
+IMAGE ?= ghcr.io/supersaiyane/auto-agent-k8s:1.2.0
 
 # Pinned tool versions. `make tools` downloads them into bin/tools.
 GOLANGCI_LINT_VERSION ?= v1.64.8
@@ -63,7 +63,7 @@ helm-lint:
 
 # verify is the definition-of-done gate (CLAUDE.md). vuln joined it on
 # 2026-10-07 once govulncheck was clean (ISS-016).
-verify: build vet test coverage-check lint vuln check-writing helm-lint check-manifests
+verify: build vet test coverage-check lint vuln check-writing helm-lint check-manifests check-wiki
 
 # Kept for muscle memory; verify already includes vuln.
 verify-full: verify
@@ -72,7 +72,17 @@ verify-full: verify
 ui-test:
 	go test -tags browser -count=1 -run TestDashboardInBrowser ./internal/httpapi/
 
-e2e: ui-test
+.PHONY: test-approval-runner test-all-local test-local-all
+test-approval-runner:
+	python3 -B scripts/test_approval_runner.py
+
+test-all-local:
+	python3 -B scripts/test_all_local.py
+
+test-local-all:
+	python3 -Bu scripts/all_local.py
+
+e2e: ui-test test-approval-runner
 	sh scripts/e2e-kind.sh
 
 # PLAN-008. Local regression tests need no Docker. The live target owns a fresh kind cluster.
@@ -80,6 +90,38 @@ test-safety:
 	sh scripts/test-e2e-cluster.sh
 	sh scripts/test-e2e-safety.sh
 	go test -race -count=1 -tags kindsafety -run '^TestSafety' ./internal/kube
+
+.PHONY: test-wiki-lab e2e-wiki
+test-wiki-lab: check-wiki
+	sh scripts/test-e2e-cluster.sh
+	python3 -B scripts/test_wiki_lab.py
+
+e2e-wiki: test-wiki-lab
+	sh scripts/wiki_runner.sh
+
+.PHONY: e2e-parallel test-parallel e2e-soak
+test-parallel:
+	sh scripts/test-e2e-cluster.sh
+	python3 -B scripts/test_parallel.py
+
+e2e-parallel: test-parallel
+	python3 -Bu scripts/e2e_parallel.py
+
+e2e-soak: test-parallel
+	python3 -Bu scripts/e2e_parallel.py 12
+
+.PHONY: e2e-recovery e2e-rollback e2e-pvc e2e-delivery
+e2e-delivery: test-safety
+	sh scripts/e2e-recovery.sh delivery
+
+e2e-pvc: test-safety
+	sh scripts/e2e-recovery.sh pvc
+
+e2e-rollback: test-safety
+	sh scripts/e2e-recovery.sh rollback
+
+e2e-recovery: test-safety
+	sh scripts/e2e-recovery.sh
 
 e2e-safety: test-safety
 	sh scripts/e2e-safety.sh
@@ -131,3 +173,26 @@ helm-template:
 
 clean:
 	rm -rf bin/ coverage.out
+
+.PHONY: test-reloader e2e-reloader
+test-reloader:
+	sh scripts/test-e2e-cluster.sh
+	python3 -B scripts/test_reloader_cases.py
+	go test -race -count=1 -run '^Test(Reload|TemplateRefs|ChangeDetection|ShouldReload|VerifyRollout|DetectRollouts)' ./internal/kube
+
+e2e-reloader: test-reloader
+	sh scripts/e2e-reloader.sh
+
+.PHONY: check-wiki
+check-wiki:
+	python3 -B scripts/check-wiki.py
+	go test -count=1 -run '^Test(Docs_|EveryDetectorHasATest)' ./internal/httpapi ./internal/kube
+
+.PHONY: test-workload e2e-workload
+test-workload:
+	sh scripts/test-e2e-cluster.sh
+	go test -race -count=1 -run '^TestWatcher' ./internal/kube
+	python3 -B scripts/test_workload_lab.py
+
+e2e-workload: test-workload
+	sh scripts/wiki_runner.sh workload

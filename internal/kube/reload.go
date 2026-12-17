@@ -60,13 +60,15 @@ type ReloadRecord struct {
 
 // pendingChange is a change waiting out the debounce window.
 type pendingChange struct {
-	ns      string
-	ref     objRef
-	keys    map[string]bool
-	objAnn  map[string]string
-	data    map[string][]byte // the latest values, hashed only
-	dueAt   time.Time
-	startAt time.Time
+	version  string // source ConfigMap resourceVersion
+	resuming bool
+	ns       string
+	ref      objRef
+	keys     map[string]bool
+	objAnn   map[string]string
+	data     map[string][]byte // the latest values, hashed only
+	dueAt    time.Time
+	startAt  time.Time
 }
 
 // wave reloads the workloads one change affects, one at a time.
@@ -89,6 +91,7 @@ type Reloader struct {
 
 	mu      sync.Mutex
 	pending map[string]*pendingChange
+	standby map[string]*pendingChange
 	waves   []*wave
 	blocked map[string]bool // namespace/workload/hash that stalled once
 	log     []*ReloadRecord
@@ -102,7 +105,7 @@ func NewReloader(deps *Deps, cfg config.Reload, leading func() bool) *Reloader {
 		cfg.On = reloadOnAuto
 	}
 	return &Reloader{deps: deps, cfg: cfg, leading: leading,
-		pending: map[string]*pendingChange{}, blocked: map[string]bool{}}
+		pending: map[string]*pendingChange{}, standby: map[string]*pendingChange{}, blocked: map[string]bool{}}
 }
 
 // Records returns copies of the reload log, newest first.
@@ -121,15 +124,15 @@ func (r *Reloader) Records() []ReloadRecord {
 // configMapChanged queues a ConfigMap update; every controller queues, so a
 // leader change during the debounce loses nothing.
 func (r *Reloader) configMapChanged(old, cur *corev1.ConfigMap) {
-	r.queueChange(cur.Namespace, objRef{refConfigMap, cur.Name}, configMapData(old), configMapData(cur), cur.Annotations)
+	r.queueChange(cur.Namespace, objRef{refConfigMap, cur.Name}, configMapData(old), configMapData(cur), cur.Annotations, cur.ResourceVersion)
 }
 
 // secretChanged queues a Secret update.
 func (r *Reloader) secretChanged(old, cur *corev1.Secret) {
-	r.queueChange(cur.Namespace, objRef{refSecret, cur.Name}, old.Data, cur.Data, cur.Annotations)
+	r.queueChange(cur.Namespace, objRef{refSecret, cur.Name}, old.Data, cur.Data, cur.Annotations, "")
 }
 
-func (r *Reloader) queueChange(ns string, ref objRef, before, after map[string][]byte, ann map[string]string) {
+func (r *Reloader) queueChange(ns string, ref objRef, before, after map[string][]byte, ann map[string]string, version string) {
 	if !r.deps.Policy().Watched(ns) {
 		return
 	}
@@ -141,6 +144,7 @@ func (r *Reloader) queueChange(ns string, ref objRef, before, after map[string][
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	k := ns + "/" + ref.String()
+	delete(r.standby, k)
 	p := r.pending[k]
 	if p == nil {
 		p = &pendingChange{ns: ns, ref: ref, keys: map[string]bool{}, startAt: now}
@@ -149,35 +153,65 @@ func (r *Reloader) queueChange(ns string, ref objRef, before, after map[string][
 	for _, key := range keys {
 		p.keys[key] = true
 	}
+	p.version = version
 	p.objAnn, p.data, p.dueAt = ann, after, now.Add(r.cfg.Debounce)
 	klog.V(3).Infof("reload: %s/%s changed keys %v; acting after %s", ns, ref, keys, r.cfg.Debounce)
 }
 
 // tick starts waves for changes past their debounce window and advances
-// running waves. Every controller drops due changes; only the leader acts.
+// running waves. A standby retains only recent ConfigMap keys and versions.
 func (r *Reloader) reloadTick(ctx context.Context) {
 	now := r.deps.clock()
+	leading := r.leading()
 	r.mu.Lock()
 	var due []*pendingChange
+	// Let overlapping edits finish debouncing together. A noisy neighbor can
+	// delay a quiet object by at most one additional debounce window.
+	latest := make(map[string]time.Time)
+	for _, p := range r.pending {
+		if p.dueAt.After(latest[p.ns]) {
+			latest[p.ns] = p.dueAt
+		}
+	}
 	for k, p := range r.pending {
+		if now.Before(latest[p.ns]) && now.Before(p.dueAt.Add(r.cfg.Debounce)) {
+			continue
+		}
 		if !now.Before(p.dueAt) {
-			due = append(due, p)
+			if leading {
+				due = append(due, p)
+			} else if p.ref.Kind == refConfigMap && p.version != "" {
+				p.data, p.objAnn, p.resuming = nil, nil, true
+				r.standby[k] = p
+			}
 			delete(r.pending, k)
 		}
 	}
+	for k, p := range r.standby {
+		if now.Sub(p.dueAt) > reloadVerifyTimeout {
+			delete(r.standby, k)
+		} else if leading {
+			due = append(due, p)
+			delete(r.standby, k)
+		}
+	}
 	r.mu.Unlock()
-	if !r.leading() {
+	if !leading {
 		return
 	}
 	sort.Slice(due, func(a, b int) bool { return due[a].startAt.Before(due[b].startAt) })
 	for _, p := range due {
-		r.startWave(ctx, p)
+		if !p.resuming || r.refreshHandoff(ctx, p) {
+			r.startWave(ctx, p)
+		}
 	}
 	r.mu.Lock()
 	waves := append([]*wave(nil), r.waves...)
 	r.mu.Unlock()
-	for _, w := range waves {
-		r.advanceWave(ctx, w)
+	for i, w := range waves {
+		if w != nil {
+			r.advanceWave(ctx, w, waves[i+1:])
+		}
 	}
 	r.mu.Lock()
 	kept := r.waves[:0]
@@ -202,6 +236,10 @@ func (r *Reloader) startWave(ctx context.Context, p *pendingChange) {
 		klog.V(3).Infof("reload: %s/%s keys %v used by no workload that needs a restart", p.ns, p.ref, keys)
 		return
 	}
+	w := &wave{change: p, todo: targets}
+	if p.resuming && !r.resumeDeployment(ctx, w) {
+		return
+	}
 	r.mu.Lock()
 	r.nextID++
 	rec := &ReloadRecord{ID: r.nextID, Timestamp: r.deps.clock().UTC(), Namespace: p.ns, Object: p.ref.String(), Keys: keys}
@@ -209,7 +247,7 @@ func (r *Reloader) startWave(ctx context.Context, p *pendingChange) {
 	if len(r.log) > reloadLogSize {
 		r.log = r.log[len(r.log)-reloadLogSize:]
 	}
-	w := &wave{rec: rec, change: p, todo: targets}
+	w.rec = rec
 	r.waves = append(r.waves, w)
 	r.mu.Unlock()
 	names := make([]string, len(targets))
@@ -285,7 +323,7 @@ func (r *Reloader) reloadWorkloads(ctx context.Context, ns string) []reloadable 
 
 // advance moves a wave on: wait for the workload in flight, then restart
 // the next one. A failure stops the wave (A3.1).
-func (r *Reloader) advanceWave(ctx context.Context, w *wave) {
+func (r *Reloader) advanceWave(ctx context.Context, w *wave, later []*wave) {
 	if w.current != nil {
 		done, ok, detail := r.verifyReload(ctx, w)
 		switch {
@@ -295,13 +333,17 @@ func (r *Reloader) advanceWave(ctx context.Context, w *wave) {
 			r.failWave(ctx, w, detail)
 			return
 		}
+		if w.change.resuming && len(w.todo) > 0 && !r.refreshHandoff(ctx, w.change) {
+			r.failWave(ctx, w, "could not confirm the source version after leader handover")
+			return
+		}
 		r.recordOutcome(w, *w.current, "healthy", detail)
 		w.current = nil
 	}
 	for len(w.todo) > 0 {
 		next := w.todo[0]
 		w.todo = w.todo[1:]
-		if r.restartForReload(ctx, w, next) {
+		if r.restartForReload(ctx, w, next, later) {
 			return // wait until it is healthy before the next one
 		}
 	}
@@ -332,37 +374,71 @@ func (r *Reloader) failWave(ctx context.Context, w *wave, detail string) {
 
 // restart reloads one workload through the gate; true means the change was
 // applied and the wave waits for it.
-func (r *Reloader) restartForReload(ctx context.Context, w *wave, wl workloadRef) bool {
-	ns, ref := w.change.ns, w.change.ref
+func (r *Reloader) restartForReload(ctx context.Context, w *wave, wl workloadRef, later []*wave) bool {
+	ns := w.change.ns
 	tmpl, ok := r.reloadTemplate(ctx, ns, wl)
 	if !ok {
 		r.recordOutcome(w, wl, "failed", "could not read the workload")
 		return false
 	}
-	use := templateRefs(tmpl.spec)[ref]
-	if use == nil {
-		use = &refUse{AllKeys: true} // named by annotation, not used: hash every key
+	refs := templateRefs(tmpl.spec)
+	annotations := map[string]string{}
+	group := []*wave{}
+	var sources []string
+	include := func(candidate *wave) bool {
+		change := candidate.change
+		use := refs[change.ref]
+		if use == nil {
+			use = &refUse{AllKeys: true}
+		}
+		hash := usedHash(use, change.data)
+		key := reloadAnnotation(change.ref)
+		r.mu.Lock()
+		blocked := r.blocked[r.blockKey(ns, wl, hash)]
+		r.mu.Unlock()
+		switch {
+		case blocked:
+			r.recordOutcome(candidate, wl, "blocked", "this version stalled once and is not applied again")
+			return false
+		case tmpl.tmpl[key] == hash:
+			r.recordOutcome(candidate, wl, "up to date", "already restarted for this version")
+			return false
+		}
+		annotations[key] = hash
+		if change.version != "" && wl.Kind == "Deployment" {
+			annotations[key+"-source"] = change.version
+		}
+		group = append(group, candidate)
+		sources = append(sources, fmt.Sprintf("%s (keys %s)", change.ref, strings.Join(candidate.rec.Keys, ", ")))
+		return true
 	}
-	hash := usedHash(use, w.change.data)
-	annKey := reloadAnnotation(ref)
-	r.mu.Lock()
-	blocked := r.blocked[r.blockKey(ns, wl, hash)]
-	r.mu.Unlock()
-	switch { // blocked first: a stalled version stays on the template until it is rolled back
-	case blocked:
-		r.recordOutcome(w, wl, "blocked", "this version stalled once and is not applied again")
-		return false
-	case tmpl.tmpl[annKey] == hash:
-		r.recordOutcome(w, wl, "up to date", "already restarted for this version")
+	if !include(w) {
 		return false
 	}
-	keys := strings.Join(w.rec.Keys, ", ")
+	// Combine only consumers at the front of their respective queues. Each
+	// change keeps its own hash and waits for the same rollout to finish.
+	for i, peer := range later {
+		if peer == nil || peer.current != nil || peer.change.ns != ns || len(peer.todo) == 0 || peer.todo[0] != wl {
+			continue
+		}
+		if _, duplicate := annotations[reloadAnnotation(peer.change.ref)]; duplicate {
+			continue
+		}
+		peer.todo = peer.todo[1:]
+		if include(peer) {
+			later[i] = nil // skip verification on the dispatch tick
+		}
+	}
+	source := strings.Join(sources, ", ")
 	outcome, msg := applyMutation(ctx, r.deps, mutation{
 		Namespace: ns, Workload: wl.String(), Labels: tmpl.labels, Reason: "ConfigChanged", ActionType: "config_reload",
-		SuccessMsg: fmt.Sprintf("restarted %s for %s (keys %s)", wl, ref, keys),
-		SuggestMsg: fmt.Sprintf("restart %s for %s (keys %s)", wl, ref, keys),
+		SuccessMsg: fmt.Sprintf("restarted %s for %s", wl, source),
+		SuggestMsg: fmt.Sprintf("restart %s for %s", wl, source),
 		Apply: func() error {
-			patch := mergePatch(templatePatch(wl.Kind, annKey, hash))
+			if !r.leading() {
+				return fmt.Errorf("leadership lost before reload")
+			}
+			patch := mergePatch(templatePatch(wl.Kind, annotations))
 			var err error
 			switch wl.Kind {
 			case "Deployment":
@@ -381,17 +457,19 @@ func (r *Reloader) restartForReload(ctx context.Context, w *wave, wl workloadRef
 	})
 	result := map[gateOutcome]string{gateSkipped: "skipped", gateSuggested: "suggested", gateSimulated: "simulated",
 		gateBlocked: "blocked", gateFailed: "failed", gateApplied: "restarted"}[outcome]
-	r.recordOutcome(w, wl, result, strings.TrimSpace(msg))
-	if outcome != gateApplied || wl.Kind == "CronJob" { // a CronJob's next run uses the new config
-		return false
+	wait := outcome == gateApplied && wl.Kind != "CronJob"
+	for _, member := range group {
+		r.recordOutcome(member, wl, result, strings.TrimSpace(msg))
+		if wait {
+			member.current, member.hash, member.startedAt = &wl, annotations[reloadAnnotation(member.change.ref)], r.deps.clock()
+		}
 	}
-	w.current, w.hash, w.startedAt = &wl, hash, r.deps.clock()
-	return true
+	return wait
 }
 
-// templatePatch sets one pod template annotation, which rolls the workload.
-func templatePatch(kind, key, value string) map[string]any {
-	tmpl := map[string]any{"metadata": map[string]any{"annotations": map[string]any{key: value}}}
+// templatePatch applies all due input hashes in a single pod template revision.
+func templatePatch(kind string, annotations map[string]string) map[string]any {
+	tmpl := map[string]any{"metadata": map[string]any{"annotations": annotations}}
 	if kind == "CronJob" {
 		return map[string]any{"spec": map[string]any{"jobTemplate": map[string]any{"spec": map[string]any{"template": tmpl}}}}
 	}
@@ -431,11 +509,20 @@ func (r *Reloader) verifyReload(ctx context.Context, w *wave) (done, ok bool, de
 			countAPIError(err, "deployments", ns)
 			return rolloutDone(false, timedOut, "could not read the Deployment")
 		}
-		if isRolloutStuck(d) {
+		if w.change.resuming {
+			key := reloadAnnotation(w.change.ref)
+			ann := d.Spec.Template.Annotations
+			if ann[key] != w.hash || ann[key+"-source"] != w.change.version {
+				return true, false, "the in-flight template changed after leader handover"
+			}
+		}
+		if d.Status.ObservedGeneration >= d.Generation && isRolloutStuck(d) {
 			return true, false, "the rollout passed its progress deadline"
 		}
 		want := valueOr(d.Spec.Replicas, 1)
-		healthy := d.Status.ObservedGeneration >= d.Generation && d.Status.UpdatedReplicas == want && d.Status.AvailableReplicas == want
+		// During a surge the old ReplicaSet can supply all available pods.
+		healthy := d.Status.ObservedGeneration >= d.Generation && d.Status.Replicas == want &&
+			d.Status.UpdatedReplicas == want && d.Status.ReadyReplicas == want && d.Status.AvailableReplicas == want
 		return rolloutDone(healthy, false, fmt.Sprintf("%d/%d updated and available", d.Status.AvailableReplicas, want))
 	case "StatefulSet":
 		s, err := r.deps.Client.AppsV1().StatefulSets(ns).Get(ctx, wl.Name, metav1.GetOptions{})
