@@ -87,7 +87,7 @@ On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documenta
 
 ## Next action
 
-Run `./run.sh 51` from a Docker-enabled terminal. Review summary.txt and failed logs. Use option 49 alone for a performance baseline.
+Option 51 passed 16/16 suites on 2026-12-17. See [STATUS](../tasks/STATUS.md) for host evidence. Use option 49 alone for a performance baseline. Agree on representative workloads and limits and measure queue delay for TEST-12.
 
 DOC-06 passed offline checks and 3/3 live option 50 paths on 2026-12-17. All disposable clusters were removed. Record the [unaided reader trial](wiki/20-contributing.md#first-time-reader-trial) before closure.
 

@@ -2,7 +2,11 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
-**Local batch** on 2026-12-17. Option 51 combines 16 suites with a default limit of three concurrent jobs. The local test group passed with measured Go coverage of 95.1%. The dashboard check could not start Chrome. Docker access is required for the combined run.
+**Local batch** on 2026-12-17. Option 51 passed 16/16 suites in 1905 seconds on the host, including Chrome, mutation testing and all 10 reloader scenarios. Measured Go coverage was 95.1%. Logs confirm 15 disposable cluster removals.
+
+TEST-12 detected 60 incidents across 18,000 synthetic updates. Measured p95 detection latency was 8.96 ms. No HTTP 429 responses, watcher retries or overflows were observed. The reservation race had one winner and replay was refused. Direct queue delay and representative workload limits remain open.
+
+Summary `/tmp/auto-agent-all-1i2v547u/summary.txt` SHA-256 `8dbbe3e6d416f5ef3582e52111e08a3ce95a4e11bb5a25217a18794178b4e6ca`. Detailed soak log SHA-256 `0e039d68b784d33b1edbc1bf5d2090b270f02177677303cdc8d6cf18b17024b7`.
 
 **TEST-14** on 2026-12-17 has a [runtime and cost review](../docs/plans/PLAN-008-e2e-safety.md#test-14-runner-budget-and-release-checks). Additional runs remain manual pending a decision. Existing CI triggers are unchanged.
 
