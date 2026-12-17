@@ -87,7 +87,7 @@ On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documenta
 
 ## Next action
 
-DOC-06 passed offline checks on 2026-12-17. Collect option 50 results from a Docker-enabled host and the first-time reader report before closure.
+DOC-06 passed offline checks and 3/3 live option 50 paths on 2026-12-17. All disposable clusters were removed. Record the [unaided reader trial](wiki/20-contributing.md#first-time-reader-trial) before closure.
 
 Local work resumed on 2026-12-16. Keep commits local. Use [STG-01](../tasks/ISSUES.md#staging-and-rollout)
 for the supervised dry-run pilot. [TEST-02](../tasks/ISSUES.md#safety-and-reliability-tests) passed on 2026-12-17. The Helm rerun closed ISS-130. Option 43 closed ISS-126 and ISS-127. ISS-131 closed on 2026-12-17 after the standby regression passed. TEST-01 passed on kind on 2026-12-17. TEST-03 passed on kind on 2026-12-17. TEST-06 passed on kind on 2026-12-17. TEST-04 passed on 2026-12-17 with one escalation and a healthy Deployment after rollback. TEST-07 awaits CI. TEST-08 passed on 2026-12-17 for PVC requests. Driver capacity checks remain for staging. ISS-132 closed after the corrected Slack fixture passed. TEST-09 passed on kind with local receivers on 2026-12-17. TEST-11 passed with snapshot recovery on 2026-12-17. TEST-13 recorded the local ARM64 matrix. Option 49 passed the isolated synthetic soak on 2026-12-17 and closed ISS-133. TEST-12 still needs representative workload criteria and direct queue latency evidence. TEST-14 has a measured local baseline and modelled runner budget in PLAN-008. Keep options 6 and 49 manual pending a decision. The

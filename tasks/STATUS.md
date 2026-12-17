@@ -4,7 +4,9 @@ Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [te
 
 **TEST-14** on 2026-12-17 has a [runtime and cost review](../docs/plans/PLAN-008-e2e-safety.md#test-14-runner-budget-and-release-checks). Additional runs remain manual pending a decision. Existing CI triggers are unchanged.
 
-**DOC-06** on 2026-12-17 passed the offline wiki, cluster isolation and dashboard evidence tests. Option 50 requires Docker access. Live results and an unaided reader trial are outstanding.
+**DOC-06** on 2026-12-17 passed offline checks and 3/3 live installation paths on Kubernetes v1.35.0 ARM64. Script, manual YAML and local Helm each reported both roles ready in dry-run, CrashLoopBackOff and a simulated deletion with unchanged pod UID and spec. All disposable clusters were removed. Helm uninstall left the namespace, leader Lease and CRD until cluster deletion. The unaided first-time reader trial remains open.
+
+Option 50 local image ID `sha256:8272ccb59eaf3696dd2ea4d441c28a71f8af89c28cbd5dddc006a1b6ad757fa6`. Log `/tmp/auto-agent-wiki.log` SHA-256 `c0e0f10dd4ac4c6ac0affb263e0b1cb084cbba8a38fe0dd1624393beded035fa`.
 
 **TEST-12** on 2026-12-17 missed load-56. The ledger race and controller and watcher recovery passed. The API reported no HTTP 429 responses. Resource sampling had long gaps. The cause of the missed finding remains unconfirmed. All 9 offline runner tests passed after ISS-133 changes. Option 49 passed on 2026-12-17. The synthetic run detected 60/60 incidents across 18,000 updates in 1799.9 seconds. Measured p95 detection latency was 9.08 ms. Controller and watcher recovery took 15.00 and 15.01 seconds. Sampled peak memory per controller and watcher was 27.37 and 18.92 MiB. No HTTP 429 responses, watcher overflows or retries were observed. The shared budget race had one winner and replay was refused. The cluster was removed. Direct queue delay remains unmeasured. Validate representative workloads against agreed limits before closing TEST-12.
 
