@@ -8,7 +8,7 @@
 | --- | --- |
 | Open review findings | 0 |
 | Resolved findings | 132 total, 128 fixed and 4 closed by decision |
-| Roadmap | 27 total, 15 done, 3 pending, 4 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 27 total, 16 done, 3 pending, 3 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
@@ -82,7 +82,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |
 | TEST-11 | P1 | Done | Upgrade and roll back with pending approvals and policy history. | Scope, secrets and compatible state survive. Stale approvals fail safely. Document recovery for incompatible state. 2026-12-17: Codex verified option 48. The v1.0.1 upgrade, rollback and return preserved the scope, credentials and pending queue. The candidate refused a legacy approval. The pre-ledger rollback required snapshot recovery. |
 | TEST-12 | P2 | In progress | Soak representative workloads and concurrent policy writes. | Compare memory, queue delay, throttling, ledger conflicts and missed findings with agreed limits. 2026-12-16: Four local concurrency and overflow tests passed 20 runs each under the race detector. Wiki section 14 records the soak procedure. Option 48 adds a synthetic load run with a concurrent reservation race. Representative load and agreed limits remain pending. |
-| TEST-13 | P2 | In progress | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. 2026-12-16: See STATUS platform evidence for both Linux cross-builds and the prior Kubernetes run. Clean installs and image platform verification are pending. |
+| TEST-13 | P2 | Done | Define supported Kubernetes versions and CPU architectures. | Publish a tested matrix. Require a matching image and clean install before claiming ARM64 support. 2026-12-17: Codex verified option 48. Published the tested matrix in STATUS. Kubernetes v1.35.0 on linux/arm64 passed a local image install and Helm test. Both Linux cross-builds passed. No signed release or native AMD64 claim. |
 | TEST-14 | P2 | Decision needed | Review cost and runtime for nightly failure tests and weekly load checks. | Record cadence, owner, evidence retention and alerts or retain manual execution. See PLAN-008 for the scheduling proposal. No schedule enabled. |
 
 ### Reloader E2E tests

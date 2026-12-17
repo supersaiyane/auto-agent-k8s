@@ -400,13 +400,15 @@ Nothing pushed.
 - 2026-10-07: review of the repository, findings recorded as ISS-001 to
   ISS-021 in `tasks/ISSUES.md`; project rules adopted in `CLAUDE.md`.
 
-## Platform evidence on 2026-12-16
+## Platform evidence on 2026-12-17
+
+Option 48 measured Kubernetes v1.35.0, linux/arm64, chart 1.1.0 and local image ID `sha256:0fc6c1a72586eb797f36ae2e795084bb9c6e4d5d0af7daf65066bbb4e97e70ef`. Both agent roles became ready. The Helm test passed.
 
 | Target | Evidence | Limit |
 | --- | --- | --- |
 | Linux AMD64 | v1.1.0 release target. Local Go cross-build produced a static x86-64 executable. | Verify the signed image on the selected staging nodes. |
-| Linux ARM64 | Local Go cross-build produced a static AArch64 executable. | No matching release image or clean install verified. Support remains unconfirmed. |
-| Kubernetes v1.35.0 | [PLAN-008](../docs/plans/PLAN-008-e2e-safety.md#evidence) records seven earlier kind cases. | The node architecture was not recorded here. Repeat with the new cases and record the node platform and image digest. |
+| Linux ARM64 | Native kind install and Helm test passed with a matching local image. The cross-build passed. | The signed release and full safety matrix still need validation. |
+| Kubernetes v1.35.0 | [PLAN-008](../docs/plans/PLAN-008-e2e-safety.md#evidence) records seven earlier kind cases. | The clean install used ARM64. Earlier safety runs did not record the architecture. |
 
 For each platform run, record the server version, node OS and architecture,
 chart version and resolved image digest. Confirm a clean install, both roles
