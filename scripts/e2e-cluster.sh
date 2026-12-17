@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shared by both smoke tests. Do not adopt existing clusters.
+# Shared by disposable cluster tests. Do not adopt existing clusters.
 cluster_ca() {
 	awk '$1 == "certificate-authority-data:" {print $2}' "$1"
 }
@@ -23,6 +23,10 @@ cleanup_test_cluster() {
 }
 
 create_test_cluster() {
+	create_test_cluster_with_config ""
+}
+
+create_test_cluster_with_config() {
 	case "$CLUSTER" in
 		''|-*|*-|*[!a-z0-9-]*) fail "invalid disposable cluster name" ;;
 	esac
@@ -42,7 +46,11 @@ NAMES
 	KUBECONFIG="$test_dir/config"
 	export KUBECONFIG
 	log "creating kind cluster $CLUSTER"
-	kind create cluster --name "$CLUSTER" --wait 120s "$@" || fail "kind creation failed, skipping deletion"
+	if [ -n "$1" ]; then
+		kind create cluster --name "$CLUSTER" --wait 120s --config "$1"
+	else
+		kind create cluster --name "$CLUSTER" --wait 120s
+	fi || fail "kind creation failed, skipping deletion"
 	created=yes
 	original_ca=$(cluster_ca "$KUBECONFIG")
 	[ -n "$original_ca" ] || fail "missing test cluster CA"

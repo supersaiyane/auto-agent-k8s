@@ -3,6 +3,7 @@ set -eu
 CLUSTER=${CLUSTER:-auto-agent-recovery}
 log() { echo "recovery: $*"; }
 fail() { log "$*" >&2; exit 1; }
+# shellcheck source=scripts/e2e-cluster.sh
 . "$(dirname "$0")/e2e-cluster.sh"
 timeout=3m
 case "${1:-recovery}" in

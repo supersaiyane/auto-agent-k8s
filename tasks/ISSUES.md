@@ -7,7 +7,7 @@
 | Register | Measured from the rows below |
 | --- | --- |
 | Open review findings | 0 |
-| Resolved findings | 134 total, 130 fixed and 4 closed by decision |
+| Resolved findings | 135 total, 131 fixed and 4 closed by decision |
 | Roadmap | 27 total, 17 done, 3 pending, 2 in progress, 2 awaiting decisions and 3 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
@@ -176,6 +176,7 @@ on 2026-10-07. Later findings include [PR #23](https://github.com/supersaiyane/a
 
 | ID | Severity and resolution | Finding | Evidence | Plan task |
 | --- | --- | --- | --- | --- |
+| ISS-135 | P2 (FIXED 2026-12-17) | [Release PR shell lint](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/50013141142) flagged ambiguous kind helper arguments and an unresolved source path. | Default and configured clusters use explicit paths. Added a configured cluster regression and declared the recovery script source. Chaos probes consume full pipelines to avoid early exit races. ShellCheck and offline ownership tests passed. | Release CI |
 | ISS-134 | P2 (FIXED 2026-12-17) | Option 52 compared unbound creation specs to scheduled pods. | The first run failed the comparison. The corrected test checks UID and every spec field with the expected node binding before and after load. Offline regression passed. Option 52 verified 3/3 original UIDs and expected specs after recovery, then removed the cluster. | TEST-12 |
 | ISS-127 | P1 (FIXED 2026-12-17) | Event history and audit details exposed synthetic credentials. | Option 43 verified masked new audit records, controller history and dashboard exports, and checked controller logs. Historical files and raw forensic bundles remain sensitive. | TEST-10 |
 | ISS-126 | P1 (FIXED 2026-12-17) | The scaler could act on stale ownership or limits after a slow metrics call. | Option 43 on kind verified blocked audits and unchanged Deployments for HPA scale-up, scale-down and a lowered policy ceiling. HPA creation and Deployment patching remain separate operations. | TEST-05 |
