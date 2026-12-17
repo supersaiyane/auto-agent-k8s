@@ -165,10 +165,45 @@ when performance is in doubt. Detection latency includes processing
 outside the watcher queue. TEST-13 reports the native Kubernetes version,
 architecture and local image ID separately from executable cross-builds.
 
-TEST-14 remains a decision. Proposed cadence is a nightly safety run
-and a weekly isolated scale run. The existing scale workflow allows
-50 minutes per run. Budget from observed runtimes before scheduling.
-Proposed owner is the release maintainer. Keep redacted results for
-14 days and notify the owner on failure or missing results. The alternative
-is to keep manual runs before each release. No schedule, notifications
-or recurring cost are enabled by the local runner.
+## TEST-14 runner budget and release checks
+
+Reviewed 2026-12-17. Recommend keeping additional runs manual before each
+release. [CI](../../.github/workflows/ci.yaml) already runs safety checks on
+eligible pushes and pull requests after verification. The [scale workflow](../../.github/workflows/scale.yaml)
+supports manual dispatch and selected changes on the verification branch.
+Neither workflow has a timer.
+
+### Measured locally
+
+The 7 passing TestKindSafetyEvidence cases in `/tmp/auto-agent-e2e.log`
+totalled 180.76 seconds. This excludes cluster setup, builds and teardown.
+The TEST-12 suite in `/tmp/auto-agent-soak.log` took 1881 seconds
+(31 minutes 21 seconds). These measurements cover different parts of
+their runs. Hosted job durations and account billing remain unknown.
+
+### Modelled additional runner minutes
+
+Assume a 28-day window, no retries, a proposed safety timeout of 30
+minutes and the configured scale timeout of 50 minutes. Each timed run
+uses its entire allowance in this model. Existing CI and manual jobs are
+excluded. These are planning estimates, not measured usage or charges.
+
+| Cadence | Calculation | Extra minutes |
+| --- | --- | --- |
+| Manual before release | No timed jobs | 0 |
+| Weekly scale only | 4 x 50 | 200 |
+| Nightly safety and weekly scale | 28 x 30 + 4 x 50 | 1040 |
+
+### Manual release procedure
+
+The release maintainer runs `./run.sh 6` and then `./run.sh 49` alone
+on the same candidate from the repository root. Record the revision,
+platform, elapsed time, case results, cleanup and redacted log hashes
+in the tracker. Check each safety scenario and the TEST-12 summary.
+A synthetic pass leaves representative workload testing open.
+
+Proposed retention is 14 days for redacted evidence. If results are missing
+or fail, flag the release for the maintainer and repeat the affected run
+after investigation. There is no automated missing-run alert. Before adding
+a timer, confirm the owner, notification route and budget using complete
+hosted job durations. Keep publishing jobs outside the schedule.
