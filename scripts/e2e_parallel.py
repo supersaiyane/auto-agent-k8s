@@ -280,7 +280,8 @@ def launch(root, token, suite):
     lines = log.read_text(errors="replace").splitlines()
     ok = result.returncode == 0 and "PASS TEST-" + suite in lines
     if not ok:
-        print("TEST-" + suite, "last log lines:", *lines[-10:], sep="\n")
+        reasons = [line for line in lines if line.startswith("RuntimeError:")]
+        print("TEST-" + suite, "failure log:", *reasons[:1], *lines[-10:], sep="\n")
     return ("PASS" if ok else "FAIL", round(time.monotonic() - start))
 
 

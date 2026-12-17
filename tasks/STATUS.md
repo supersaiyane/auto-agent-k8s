@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.1.0 staging](../docs/releases/v1.1.0.md). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+**TEST-12** on 2026-12-17 missed load-56. The ledger race and controller and watcher recovery passed. The API reported no HTTP 429 responses. Resource sampling had long gaps. The cause of the missed finding remains unconfirmed. All 9 offline runner tests passed after ISS-133 changes. Repeat the isolated soak with option 49.
+
 **TEST-11** passed on 2026-12-17. Helm returned to the candidate after a v1.0.1 rollback. The shared ledger was restored from the isolated dry-run snapshot. Review GUIDE section 4.5 before any real rollback.
 
 **Parallel validation** on 2026-12-17 uses option 48. Each suite has a dedicated cluster, log and result. No scheduled jobs or publication enabled.

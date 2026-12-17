@@ -58,6 +58,28 @@ class ParallelTest(unittest.TestCase):
         self.assertAlmostEqual(scale.log_time("1970-01-01T00:00:01.123456789Z"), 1.123456)
         self.assertEqual(scale.log_time("1970-01-01T00:00:01Z"), 1)
 
+    def test_soak_clock(self):
+        import scale
+        scale.check_clock(30, 30.05)
+        for wall in (60, 10):
+            with self.assertRaisesRegex(RuntimeError, "clock"):
+                scale.check_clock(30, wall)
+
+    def test_soak_log_reconciliation(self):
+        import scale
+        pods = {"watcher": {"metadata": {"labels": {"app": "auto-agent"}}}}
+        found = {"load-1": 1}
+        line = "1970-01-01T00:00:04.123456789Z I CrashLoopBackOff detected on scale-test/load-56 (pod)"
+        with mock.patch.object(scale, "api", side_effect=["", line]) as api:
+            scale.collect_findings(pods, found)
+            self.assertNotIn("load-56", found)
+            scale.collect_findings(pods, found, full=True)
+            self.assertIn("sinceSeconds", api.call_args_list[0].args[0])
+            self.assertNotIn("sinceSeconds", api.call_args_list[1].args[0])
+            self.assertAlmostEqual(found["load-56"], 4.123456)
+            self.assertEqual(found["load-1"], 1)
+            self.assertNotIn("load-57", found)
+
     def test_invalid_scale_target(self):
         for key, value in [("SCALE_CLUSTER", "production"), ("SCALE_PROXY_PORT", "0")]:
             bad = subprocess.run([sys.executable, "-B", "scripts/scale.py", "patch"],

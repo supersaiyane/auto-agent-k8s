@@ -265,6 +265,11 @@ To repeat just one suite, use the matching command from the checkout.
 | TEST-12 | `python3 -Bu scripts/e2e_parallel.py 12` | Synthetic watcher load, failure recovery, reservation race and resource use |
 | TEST-13 | `python3 -Bu scripts/e2e_parallel.py 13` | Clean install on the native node platform and Linux cross-builds |
 
+Option 49 repeats TEST-12 by itself. On macOS, leave the lid open and run
+`caffeinate -i ./run.sh 49` to prevent idle sleep. If a finding is missing,
+the runner checks all available logs on the remaining watchers. A clock
+gap over 10 seconds invalidates the run. A missing finding still fails.
+
 Use `make test-parallel` to check the runner without Docker. A native
 install verifies only the platform and image in that run. Repeat on
 other target nodes before adding them to the compatibility matrix.

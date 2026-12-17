@@ -2,6 +2,7 @@
 set -eu
 log() { echo "$CLUSTER: $*"; }
 fail() { log "$*" >&2; exit 1; }
+# shellcheck source=scripts/e2e-cluster.sh
 . "$(dirname "$0")/e2e-cluster.sh"
 case "$CLUSTER" in
   agent-scale-*)

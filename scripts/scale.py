@@ -87,6 +87,22 @@ def log_time(stamp):
     return datetime.fromisoformat(seconds + "." + (fraction + "000000")[:6] + "+00:00").timestamp()
 
 
+def check_clock(elapsed, wall):
+    if abs(wall - elapsed) > 10:
+        raise RuntimeError(f"clock discontinuity: active={elapsed:.1f}s wall={wall:.1f}s. Repeat without host sleep.")
+
+
+def collect_findings(ready, found, full=False):
+    window = "" if full else "&sinceSeconds=90"
+    for name, pod in ready.items():
+        if pod["metadata"]["labels"]["app"] != "auto-agent":
+            continue
+        logs = api(f"{AGENT}/{name}/log?container=agent&timestamps=true{window}", raw=True)
+        for stamp, key in re.findall(r"(?m)^(\S+) .*CrashLoopBackOff detected on scale-test/(load-\d+) ", logs):
+            detected = log_time(stamp)
+            found[key] = min(found.get(key, detected), detected)
+
+
 def measure():
     leader = api(LEASE)["spec"]["holderIdentity"]
     ready = agents()
@@ -99,6 +115,7 @@ def measure():
     sent = {}
     restart = {}
     before = api_counts()
+    wall_start = time.time()
     start = time.monotonic()
     for tick in range(18000):
         time.sleep(max(0, start + tick / 10 - time.monotonic()))
@@ -118,6 +135,7 @@ def measure():
             api(AGENT + "/" + victim, "DELETE", {"gracePeriodSeconds": 5})
         if tick % 100:
             continue
+        check_clock(time.monotonic() - start, time.time() - wall_start)
         ready = agents()
         active = api(LEASE)["spec"].get("holderIdentity")
         for victim, then in list(restart.items()):
@@ -127,11 +145,7 @@ def measure():
             if active in ready and active != victim and victim not in ready and len(ready) == 4:
                 print("recovered", victim, elapsed)
                 del restart[victim]
-        for n, pod in ready.items():
-            if pod["metadata"]["labels"]["app"] == "auto-agent":
-                logs = api(f"{AGENT}/{n}/log?container=agent&timestamps=true&sinceSeconds=90", raw=True)
-                for stamp, key in re.findall(r"(?m)^(\S+) .*CrashLoopBackOff detected on scale-test/(load-\d+) ", logs):
-                    found.setdefault(key, log_time(stamp))
+        collect_findings(ready, found)
         if tick % 600 == 0 and not restart:
             for host in hosts:
                 stats = api(f"/api/v1/nodes/{host}/proxy/stats/summary")
@@ -146,11 +160,17 @@ def measure():
                     watcher_metrics(n)
             print("updates", tick+1, "findings", len(found), "peak bytes", peak)
     elapsed = time.monotonic() - start
+    check_clock(elapsed, time.time() - wall_start)
+    if sent.keys() - found.keys():
+        print("rechecking available watcher logs for", sorted(sent.keys() - found.keys()))
+        collect_findings(agents(), found, full=True)
     after = api_counts()
     print("cluster requests/s", (after[0]-before[0])/elapsed, "HTTP 429", after[1]-before[1])
     final = {p["metadata"]["name"]: (p["metadata"]["uid"], p["spec"]) for p in api(PODS)["items"]}
     if final != original or restart or sent.keys() != found.keys() or not peak:
-        raise RuntimeError(f"changed workload, incomplete recovery or metrics, missing {sent.keys()-found.keys()}")
+        raise RuntimeError(f"workload changed={final != original}, recovering={sorted(restart)}, "
+                           f"memory sampled={bool(peak)}, missing={sorted(sent.keys()-found.keys())}, "
+                           f"unexpected={sorted(found.keys()-sent.keys())}")
     delays = sorted(found[k] - v for k, v in sent.items())
     p95 = delays[math.ceil(len(delays)*0.95)-1]
     print("seconds", elapsed, "updates/s", 18000/elapsed, "detection p95", p95, "findings", len(delays))
