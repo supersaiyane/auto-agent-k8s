@@ -81,7 +81,7 @@ During a three-minute sampling window two clients race to update a
 disposable policy annotation. Conflicts must retry without losing writes.
 A separate budget race checks for one reservation and refused replay.
 
-The provisional local limits are a p95 queue delay upper bound of one
+The local limits accepted on 2026-12-17 are a p95 queue delay upper bound of one
 second, zero missed probes, zero watcher overflows or rescan retries,
 zero HTTP 429 responses and no unresolved policy conflicts. Sampled
 working sets must stay below 512 MiB per controller and 384 MiB per

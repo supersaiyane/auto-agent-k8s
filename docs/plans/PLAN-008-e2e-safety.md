@@ -172,7 +172,9 @@ check. Repeat the soak alone before comparing measurements to limits.
 Run [option 52](../wiki/14-scaling-production.md#local-mixed-workload)
 separately for TEST-12. It measures watcher queue residence during
 mixed workload activity and policy contention. Record the histogram
-bound separately from incident detection latency.
+bound separately from incident detection latency. The project owner accepted
+this profile for local TEST-12 sign-off on 2026-12-17. Staging uses its own
+workloads and acceptance limits.
 
 ## TEST-14 runner budget and release checks
 
