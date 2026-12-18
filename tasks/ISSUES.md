@@ -8,13 +8,13 @@
 | --- | --- |
 | Open review findings | 0 |
 | Resolved findings | 135 total, 131 fixed and 4 closed by decision |
-| Roadmap | 27 total, 17 done, 3 pending, 2 in progress, 2 awaiting decisions and 3 deferred proposals |
+| Roadmap | 28 total, 18 done, 3 pending, 1 in progress, 2 awaiting decisions and 4 deferred proposals |
 
 Historical findings retain their original evidence. Future work is counted separately.
 
 ## Open work
 
-**2026-12-17 [option 51](../docs/wiki/08-testing.md#one-command-for-local-tests).** Verified 16/16 local suites passed in 1905 seconds. The dashboard passed on the host. All 10 reloader scenarios and 60 synthetic findings passed. See STATUS for evidence. TEST-07 awaits CI. See option 52 in TEST-12 for direct queue measurements. The reader trial and staging remain open.
+**2026-12-17 [option 51](../docs/wiki/08-testing.md#one-command-for-local-tests).** Verified 16/16 local suites passed in 1905 seconds. The dashboard passed on the host. All 10 reloader scenarios and 60 synthetic findings passed. See STATUS for evidence. TEST-07 passed in the [PR #26 reloader job](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/50013896521/job/154171548629). See option 52 in TEST-12 for direct queue measurements. The reader trial and staging remain open.
 
 **2026-12-17 option 49.** Isolated soak passed. See STATUS for measurements. Log `/tmp/auto-agent-parallel-babq70tv/TEST-12.log` SHA-256 `27049925b1cd928356ab2fe85ef5aefe4556a5b9e11acafbbc1526310f604514`.
 
@@ -88,7 +88,7 @@ Run locally on disposable kind first. Record the result, then push and link CI e
 | TEST-04 | P1 | Done | Fail a Deployment rollout. | Correct revision recovers. Failed rollback escalates without looping. 2026-12-16: TestScheduledRollbackDoesNotLoop passed. 2026-12-17: TestSafetyRollback passed under the race detector with a denied write, one local escalation, a blocked retry after the dedup window and an authorized rollback. Codex verified option 45 on kind v1.35.0. Revision 1 was restored with one ready, updated and available replica. |
 | TEST-05 | P1 | Done | Introduce an HPA during scaling. | Current ownership and limits are respected without competing scale changes. 2026-12-17: Offline checks passed for both HPA directions and a reduced policy limit. All three checks passed with real Kubernetes objects and controlled CPU readings on kind. |
 | TEST-06 | P1 | Done | Repeat failed repairs through breaker recovery. | Attempts stop at the configured limit and resume only under the recovery policy. 2026-12-17: Verified locally by Codex on kind v1.35.0, option 44. After two API conflicts the breaker blocked two attempts, including one after the conflict cleared. A second client observed the successful write after reset. |
-| TEST-07 | P0 | In progress | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The release workflow runs the dedicated e2e-reloader job. Review its result before closure. |
+| TEST-07 | P0 | Done | Expand [reloader E2E coverage](#reloader-e2e-tests) on disposable kind. | All ten scenarios pass locally and in CI. Verify the dedicated Make target and menu option. 2026-12-17: All ten passed locally across three runs. The [PR #26 reloader job](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/50013896521/job/154171548629) also passed all cases. |
 | TEST-08 | P1 | Done | Request PVC expansion on supported and unsupported storage classes. | Only approved, valid requests change storage. Stale and unsupported requests are refused. 2026-12-16: TestExpansionApprovalMatrix passed for allowed, unsupported, missing class, stale, shrink and rejected requests. 2026-12-17: All 7 TestSafetyPVC cases passed offline, including revoking expansion after the proposal. Codex verified all 7 cases on bound claims in kind v1.35.0. Only the allowed request changed from 2Gi to 3Gi. All replays failed as expected. Physical capacity stayed at 2Gi. |
 | TEST-09 | P1 | Done | Interrupt Slack, ticketing and alert delivery. | Detection continues, retries stay bounded and recovery avoids duplicate side effects. 2026-12-16: TestDeliveryOutageAndRecovery passed with isolated HTTP failures and one delivery per destination for a new incident after recovery. 2026-12-17: ISS-132 fixed. TestSafetyDelivery passed with separate local receivers and a Slack timeout. Codex verified option 47 on kind v1.35.0. Detection continued during outages. Repeated scans produced no duplicates. Each local receiver accepted one delivery for the new incident after recovery. |
 | TEST-10 | P1 | Done | Inject synthetic sensitive values. | Logs, tickets, terminal output, notifications and exported evidence contain no test secrets. 2026-12-16: Synthetic event, audit, terminal and outbound tests passed locally after ISS-127. 2026-12-17: Option 43 passed on kind for controller logs, both event exports and local audit JSONL. Terminal and outbound client regression tests passed with synthetic inputs. Raw forensic bundles remain sensitive. |
@@ -106,7 +106,7 @@ ConfigMap edits against one Deployment in dry-run and fix modes.
 2026-12-16: [run.sh](../run.sh) option 41 (`make test-reloader`) passed offline.
 Option 42 and the v2 retry passed seven distinct cases on kind. On 2026-12-17
 the v3 retry used the corrected API parser and verified the standby identity.
-The runner removed the disposable cluster. CI evidence remains open.
+The runner removed the disposable cluster. The [PR #26 reloader job](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/50013896521/job/154171548629) confirmed the full suite on 2026-12-17.
 See [live cases](../docs/wiki/08-testing.md#reloader-checks).
 
 Retry log `/tmp/auto-agent-retry-v3.log` SHA-256 `cd667a1b0258ffd9b04b2c7850a3164e192b49c720ae7eb0eac3848754462ec4`.
@@ -117,16 +117,16 @@ Local log `/tmp/auto-agent-e2e.log` SHA-256 `5c1166e44e118d0e2139b33807fbaa63852
 
 | Scenario | Priority | State | Setup | Pass condition |
 | --- | --- | --- | --- | --- |
-| REL-01 | P0 | Done locally | Change a key shared by three Deployments. | Each rolls once. Each rollout finishes healthy before the next begins. 2026-12-16 kind generation deltas `{'rel-01-a': 1, 'rel-01-b': 1, 'rel-01-c': 1}` |
-| REL-02 | P0 | Done locally | Change only an unused key in a ConfigMap with explicit key references. | Pod UIDs and workload revisions stay unchanged beyond the debounce window. 2026-12-16 kind generation deltas `{'rel-02-api': 1}` |
-| REL-03 | P0 | Done locally | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. 2026-12-16 kind generation deltas `{'rel-03-api': 1, 'rel-03-unrelated': 0}` |
-| REL-04 | P0 | Done locally | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. 2026-12-16 kind generation deltas `{'rel-04-api': 1}` |
-| REL-05 | P0 | Done locally | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. 2026-12-17 kind. The second rollout stalled, the third stayed unchanged and all three consumers recovered once after correction. |
-| REL-06 | P0 | Done locally | Replace the leader during a rollout. | Old leader stops dispatching. Verify the existing standby handles remaining work without duplicate or overlapping restarts. 2026-12-17 kind. The existing standby acquired the lease with only the first Deployment changing. Each of the three Deployments then finished with one revision. |
-| REL-07 | P1 | Done locally | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. 2026-12-16 kind generation deltas `{'rel-07-api': 1}` |
-| REL-08 | P1 | Done locally | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. 2026-12-16 kind verified both values and one revision for rel-08-api. |
-| REL-09 | P1 | Done locally | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. 2026-12-16 kind generation deltas `{'rel-09-sts': 1, 'rel-09-ds': 1}` |
-| REL-10 | P0 | Done locally | Rotate synthetic Secret markers and exercise success and failure paths. | Confirm reload records exist. Neither old nor new values appear in dashboard, API responses, logs or captured alerts. 2026-12-17 kind. One corrected Secret revision. Failure and recovery records, dashboard events, captured alerts and controller logs passed the synthetic marker checks. |
+| REL-01 | P0 | Done | Change a key shared by three Deployments. | Each rolls once. Each rollout finishes healthy before the next begins. 2026-12-16 kind generation deltas `{'rel-01-a': 1, 'rel-01-b': 1, 'rel-01-c': 1}` |
+| REL-02 | P0 | Done | Change only an unused key in a ConfigMap with explicit key references. | Pod UIDs and workload revisions stay unchanged beyond the debounce window. 2026-12-16 kind generation deltas `{'rel-02-api': 1}` |
+| REL-03 | P0 | Done | Rotate one referenced Secret key with `reload.secrets=true`. | Only consumers of that key restart and pick up the new value. 2026-12-16 kind generation deltas `{'rel-03-api': 1, 'rel-03-unrelated': 0}` |
+| REL-04 | P0 | Done | Repeat the rotation with `reload.secrets=false`. | No consumer restarts. A subsequent ConfigMap change confirms the reloader is active. 2026-12-16 kind generation deltas `{'rel-04-api': 1}` |
+| REL-05 | P0 | Done | Stall the second of three rollouts until it fails. | Third workload stays untouched. Failure is recorded, the failed version stays blocked and a corrected version recovers. 2026-12-17 kind. The second rollout stalled, the third stayed unchanged and all three consumers recovered once after correction. |
+| REL-06 | P0 | Done | Replace the leader during a rollout. | Old leader stops dispatching. Verify the existing standby handles remaining work without duplicate or overlapping restarts. 2026-12-17 kind. The existing standby acquired the lease with only the first Deployment changing. Each of the three Deployments then finished with one revision. |
+| REL-07 | P1 | Done | Apply 20 ConfigMap edits within one debounce window. | One restart per eligible workload loads the final value. 2026-12-16 kind generation deltas `{'rel-07-api': 1}` |
+| REL-08 | P1 | Done | Update a ConfigMap and an opted-in Secret together for a shared consumer. | Both changes take effect. Check for duplicate restarts and verify the concurrency limit. 2026-12-16 kind verified both values and one revision for rel-08-api. |
+| REL-09 | P1 | Done | Change configuration used by a StatefulSet and a DaemonSet with rolling updates. | Each rolls once in sequence and reaches its expected ready count. 2026-12-16 kind generation deltas `{'rel-09-sts': 1, 'rel-09-ds': 1}` |
+| REL-10 | P0 | Done | Rotate synthetic Secret markers and exercise success and failure paths. | Confirm reload records exist. Neither old nor new values appear in dashboard, API responses, logs or captured alerts. 2026-12-17 kind. One corrected Secret revision. Failure and recovery records, dashboard events, captured alerts and controller logs passed the synthetic marker checks. |
 
 ## User documentation
 
@@ -150,6 +150,7 @@ Development is deferred. Each plan documents decisions to make before coding.
 
 | ID | Priority | State | First decision | Completion criteria |
 | --- | --- | --- | --- | --- |
+| PLAN-009 | Unassigned | Deferred | [Autonomous Security & Resilience Framework](../docs/plans/PLAN-009-asrf.md). Proposed ASRF-01 through ASRF-18. Review scope, threat model and independent enforcement before implementation. | Demonstrate compatibility, bounded tasks, redacted decoy alerts, explicit authorization, recovery and rollback with and without AI. No release assigned. |
 | PLAN-005 | P1 | Deferred | [Incident grouping](../docs/plans/PLAN-005-incident-grouping.md). Define evidence, grouping window and split rules. | Coordinate related notifications without hiding unrelated failures or authorizing extra writes. |
 | PLAN-006 | P1 | Deferred | [OIDC sign-in](../docs/plans/PLAN-006-dashboard-oidc.md). Select issuer, claims, roles and token migration. | Verify per-person audit records, least privilege, session expiration and provider outages. |
 | PLAN-007 | P2 | Deferred | [Quota increases](../docs/plans/PLAN-007-quota-ceilings.md). Name a capacity owner, approvers and spending ceilings. | Enforce current limits, approvals and replay protection. Keep ISS-077 closed by decision and quota changes manual until an owner adopts a ceiling policy. |

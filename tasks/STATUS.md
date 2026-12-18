@@ -2,6 +2,8 @@
 
 Updated 2026-12-17 for [v1.2.0](../docs/releases/v1.2.0.md). [Backlog and staging on hold](../README.md#upcoming-features). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
+[PLAN-009](../docs/plans/PLAN-009-asrf.md) records ASRF as a deferred proposal after the v1.2.0 merge. Its research and validation criteria do not change the release, permissions or rollout hold.
+
 **ISS-134** closed after the successful rerun on 2026-12-17. The first option 52 run recorded 36 policy writes and 18 conflict retries. It failed on pod comparison and the cluster was removed. The original check assumed the pod was bound at creation. The corrected runner checks the assigned node and rejects other changes. A regression covers replacement, reassignment and container edits.
 
 **TEST-12 local profile** on 2026-12-17. Option 52 adds a direct watcher queue histogram, recoverable faults and concurrent policy writes. Watcher race tests, cluster isolation and offline evidence checks passed. The host run passed with 3/3 faults detected and recovered on unchanged pods. Measured 111 queue observations with a p95 upper bound of 0.1 ms. Policy version 1264 retained 36 writes after 18 conflict retries. One reservation won and replay was denied. No HTTP 429 responses, watcher overflows or rescan retries were observed. Sampled peak working sets were 13.54 MiB per controller and 12.91 MiB per watcher. The disposable cluster was removed. TEST-12 closed on 2026-12-17 after the project owner accepted the local profile and limits. Staging remains separate.
@@ -38,7 +40,7 @@ Option 50 local image ID `sha256:8272ccb59eaf3696dd2ea4d441c28a71f8af89c28cbd5dd
 
 **TEST-06** passed on kind on 2026-12-17. After two API conflicts the breaker blocked two attempts, including one after the conflict cleared. A second client observed the successful write after reset.
 
-[TEST-07](ISSUES.md#reloader-e2e-tests) 10/10 reloader cases passed across local kind runs through 2026-12-17. The e2e-reloader job must pass before image publication. Its first CI run is pending. All seven safety scenarios passed. The disposable clusters were removed.
+[TEST-07](ISSUES.md#reloader-e2e-tests) 10/10 reloader cases passed across local kind runs through 2026-12-17. The e2e-reloader job must pass before image publication. The [PR #26 reloader job](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/50013896521/job/154171548629) passed all cases. All seven safety scenarios passed. The disposable clusters were removed.
 
 [User documentation](ISSUES.md#user-documentation) is underway. See the [beginner walkthrough](../docs/wiki/01-overview.md) for a first incident.
 
@@ -70,6 +72,7 @@ findings remain open. Staging and CI evidence are tracked separately.
 | Same merge | Go 1.26.12, x/net v0.64.0 and digest-pinned builder. Image publication waits for mutation checks and uses the scanned build. | The [push workflow](https://github.com/supersaiyane/auto-agent-k8s/actions/runs/49545769920) passed. Match the chart to the deployed digest. |
 | [PR #25](https://github.com/supersaiyane/auto-agent-k8s/pull/25) on master | Shared policy reservations, guarded approvals, dry-run simulation, watcher retries and release validation | Upgrade all roles together in dry-run. Review queued approvals and allow the old policy window to expire. |
 | [v1.1.0](../docs/releases/v1.1.0.md) | Versioned release assets, OCI chart and staging checklist | Validate in dry-run. Review [deferred features](../docs/plans/README.md#deferred-work) separately. |
+| [v1.2.0](../docs/releases/v1.2.0.md) | [PR #26](https://github.com/supersaiyane/auto-agent-k8s/pull/26) merged with the full history. | Verify the release digest before a supervised pilot. |
 
 ## Validation
 
