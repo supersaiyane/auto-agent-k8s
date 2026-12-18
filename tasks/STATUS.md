@@ -2,7 +2,7 @@
 
 Updated 2026-12-17 for [v1.2.0](../docs/releases/v1.2.0.md). [Backlog and staging on hold](../README.md#upcoming-features). Earlier [tested revision ba5f142](https://github.com/supersaiyane/auto-agent-k8s/commit/ba5f142ff8405d0e01c00622ecede561d3e581e5).
 
-[PLAN-009](../docs/plans/PLAN-009-asrf.md) records ASRF as a deferred proposal after the v1.2.0 merge. Its research and validation criteria do not change the release, permissions or rollout hold.
+[PLAN-009](../docs/plans/PLAN-009-asrf.md) records ASRF as a deferred proposal after the v1.2.0 merge. The [development handoff](../docs/plans/PLAN-009-development.md#start-here) was prepared on 2026-12-18. Start with the isolated ASRF-01 policy tests when authorized. No runtime changes or rollout approval.
 
 **ISS-134** closed after the successful rerun on 2026-12-17. The first option 52 run recorded 36 policy writes and 18 conflict retries. It failed on pod comparison and the cluster was removed. The original check assumed the pod was bound at creation. The corrected runner checks the assigned node and rejects other changes. A regression covers replacement, reassignment and container edits.
 

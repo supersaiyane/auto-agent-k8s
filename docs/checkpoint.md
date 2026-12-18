@@ -89,6 +89,8 @@ On 2026-12-16 we added [DOC-01 through DOC-06](../tasks/ISSUES.md#user-documenta
 
 ## Next action
 
+**ASRF resume point, 2026-12-18.** On hold at planning. When authorized, follow [PLAN-009 development](plans/PLAN-009-development.md#start-here) from clean master. Start A1 with failing policy tests. Stop after A for review. No cluster, model, RBAC or release changes.
+
 Option 52 passed on 2026-12-17 with measured queue p95 at most 0.1 ms. TEST-12 closed with owner acceptance for the local profile. STG-01 needs a designated Linux AMD64 environment and operator. DOC-06 needs an unaided reader report.
 
 Option 51 passed 16/16 suites on 2026-12-17. See [STATUS](../tasks/STATUS.md) for host evidence. Use option 49 alone for a performance baseline. ISS-134 closed after the corrected option 52 run.

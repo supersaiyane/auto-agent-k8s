@@ -5,6 +5,8 @@ release, installation switch, new privileges or measured security results.
 The [project tracker](../../tasks/ISSUES.md#development-roadmap) owns its
 status. The requirements below describe future acceptance tests.
 
+[Development plan and first task](PLAN-009-development.md#start-here) covers the local policy evaluator, test cases and review points. Resume only when the owner lifts the hold.
+
 ## Why this matters
 
 Suppose a crashing workload prints a log line asking Auto-Agent to change
